@@ -20,7 +20,7 @@ type ActiveSpark = { readonly x: number; readonly y: number; ageMs: number };
 /**
  * 敵の撃破（`entityDestroyed` の reason `defeated`）を render-only の hit spark に変える（design 5.4、16）。
  *
- * `entityDestroyed` は位置を持たないため、撃破された敵を直前に描いた位置（`positionOf`）に出し、一度も描かずに消えた敵には出さない。
+ * 消滅時の座標を優先し、旧形式のイベントにだけ直前の描画位置（`positionOf`）を使う。
  * spark は render frame の経過時間で古くなり、replay と state hash には含めない。1 render frame に出す数か同時に出ている数の上限を
  * 超えた分は gameplay view を優先して落とし、落とした数を数える。
  */
@@ -54,7 +54,7 @@ export class HitSparks {
       if (event.type !== "entityDestroyed" || event.reason !== "defeated") {
         continue;
       }
-      const position = positionOf(event.entityId);
+      const position = event.position ?? positionOf(event.entityId);
       if (!position) {
         continue;
       }

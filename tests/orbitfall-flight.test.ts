@@ -21,6 +21,37 @@ const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature] })
 const shotDamage = definition.content.playerShots[0]!.damage;
 const bombDamage = definition.content.features!.bombs![0]!.effects.find((effect) => effect.type === "damageEnemies")!.damage;
 
+test("birth and destruction in one tick still give FX and sound their own impact", () => {
+  for (const end of [18, 90]) {
+    const flight = new Flight(game, definition, "practice");
+    const fx = new Effects();
+    const cues: string[] = [];
+    for (let tick = 0; tick <= end; tick++) {
+      const frame = flight.advance({
+        tick, axes: { moveX: 0, moveY: end === 90 && tick < 65 ? -1 : 0 },
+        held: end === 90 ? ["shot"] : [], pressed: end === 18 && tick === end ? ["bomb"] : [], released: [],
+      });
+      fx.update();
+      cues.length = 0;
+      fx.collect(flight, frame, (cue) => cues.push(cue));
+    }
+    const key = end === 18 ? "burst" : "hit";
+    const kind = end === 18 ? "enemy" : "playerShot";
+    const events = flight.frame!.events;
+    const destroyed = events.find((e) => e.type === "entityDestroyed" && e.entityKind === kind);
+    assert.ok(destroyed?.type === "entityDestroyed" && destroyed.entityKind !== "enemyBullet");
+    assert.ok(events.some((e) => e.type === "entitySpawned" ? e.entityId === destroyed.entityId
+      : e.type === "playerShotsSpawnedBatch" && e.shots.some((s) => s.entityId === destroyed.entityId)));
+    assert.equal(destroyed.definitionId, end === 18 ? "enemy.dart" : "playerShot.pulse");
+    assert.ok(destroyed.position && Object.isFrozen(destroyed.position));
+    const fresh = fx.items.filter((item) => item.key === key && item.age === 0);
+    assert.equal(fresh.length, 1);
+    assert.deepEqual({ x: fresh[0]!.x, y: fresh[0]!.y }, destroyed.position);
+    assert.equal(cues.filter((cue) => cue === key).length, 1);
+    assert.equal(flight.score, 140);
+  }
+});
+
 function fresh(flight: Flight, index: number, carried: number) {
   assert.equal(flight.sector.id, sectors[index]!.id);
   assert.equal(flight.index, index);
@@ -47,7 +78,6 @@ function clear(flight: Flight) {
     const tick = flight.tick;
     const input = pilot(tick, flight.frame);
     if (tick === flight.bossTick + 180) input.pressed = ["bomb"];
-    const before = flight.frame;
     const frame = flight.advance(input);
     assert.equal(flight.tick, tick + 1);
     assert.equal(flight.focus, input.held.includes("focus"));
@@ -89,7 +119,9 @@ function clear(flight: Flight) {
     if (flight.bossHp > 0 && flight.bossHp < flight.bossMax) bossDamaged = true;
     if (flight.cleared) {
       assert.equal(flight.bossHp, 0);
-      const position = before?.state.entities.find(({ definitionId }) => definitionId === flight.sector.boss)?.position;
+      const event = frame.events.find((e) => e.type === "entityDestroyed" && e.entityKind === "enemy");
+      assert.ok(event?.type === "entityDestroyed" && event.entityKind === "enemy");
+      const position = event.position;
       assert.ok(position);
       const burst = effects.items.find((item) => item.key === "boss");
       assert.ok(burst);

@@ -305,7 +305,7 @@ Phase 2A-8 の sample app の実装:
 Phase 2A-9 の sample app の演出:
 
 - 無敵中の自機は `GameFrame.state.player.invincibleTicksRemaining` を 4 tick ごとの区間に分け、残りが少ない側から隠す・表示するを交互に繰り返して点滅させる（`src/runtime/view/invincibility-blink.ts`）。`playerHit` event ではなく state から決めるため、restore した stage や event を取りこぼした frame でも同じ見た目になる。点滅は tick が進む `playing` の間だけにし、`paused` や stage の終了で止まったときは自機を表示する。
-- 敵の撃破（`entityDestroyed` の reason `defeated`）は render-only の hit spark にする（`src/runtime/view/hit-sparks.ts`）。`entityDestroyed` は位置を持たないため、撃破された敵を直前に描いた位置に出し、一度も描かずに消えた敵（出現した render frame のうちに撃破された敵など）には出さない。1 render frame に 8 個、同時に 32 個を超える分は gameplay view を優先して落とし、落とした数を debug HUD に出す。寿命 240 ms は render frame の経過時間で数え、`paused` 中は進めない。depth は敵の上、自機の shot・自機・敵弾の下とし、敵弾の読みやすさを邪魔しない（15.3）。
+- 敵の撃破（`entityDestroyed` の reason `defeated`）は render-only の hit spark にする（`src/runtime/view/hit-sparks.ts`）。Phase 5-2 から消滅時点の座標を使い、旧形式で座標がない場合だけ直前の描画位置を使う。1 render frame に 8 個、同時に 32 個を超える分は gameplay view を優先して落とし、落とした数を debug HUD に出す。寿命 240 ms は render frame の経過時間で数え、`paused` 中は進めない。depth は敵の上、自機の shot・自機・敵弾の下とし、敵弾の読みやすさを邪魔しない（15.3）。
 
 ### 5.5 `ui`
 
@@ -463,7 +463,7 @@ Entity は軽量な ID と component の集合として扱う。巨大な継承�
 | `Transform` | 位置、速度、角度 |
 | `Collider` | 判定形状、半径、属性 |
 | `Renderable` | 表示 asset key、layer、animation key |
-| `Health` | HP、無敵時間、撃破イベント |
+| `Health` | HP、無敵時間、撃破イベント。Phase 5-1 から生存中の敵の現在 HP を `ReadonlyEntityState` の `hp` に投影する |
 | `Lifetime` | 生存 tick、時間切れ破棄 |
 | `Bullet` | 弾種、威力、消滅条件、所有者 |
 | `Enemy` | enemy definition id、現在の行動 state |
@@ -1180,7 +1180,7 @@ Event payload は各 system step で発生した時点の事実を表し、`Game
 | Event | 用途 |
 | --- | --- |
 | `entitySpawned` | 敵など少量 entity が生成された事実を通知 |
-| `entityDestroyed` | Entity が破棄された事実を通知 |
+| `entityDestroyed` | 敵と自弾は消滅時の中心座標と定義 ID も通知。敵弾は従来の ID と理由を維持 |
 | `enemyBulletsSpawnedBatch` | 敵弾生成を batch で通知 |
 | `playerShotsSpawnedBatch` | プレイヤーショット生成を batch で通知 |
 | `playerHit` | 被弾、残機処理、無敵演出 |

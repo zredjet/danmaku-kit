@@ -119,6 +119,7 @@ console.log(last.tick, last.state.status, last.state.score);
 - `GameFrame.state.entities` の各要素を `id` で追跡し、`definitionId` からタイトルの素材を引く。`state.player` と `state.score` は HUD に使える。`state.features?.pickups` は基本の entity 配列とは別に描画する。
 - `kind === "enemy"` なら `hp` は命中・ボムを反映した現在値。旧フレームも扱うため型は省略可能だが、Phase 5 の出力では生存中の敵に必ず含める。初期値は敵定義の `hp` を参照する。
 - `GameFrame.events` はその tick 限りの通知。複数 tick をまとめて進めてもイベントは各 tick 分処理し、画面は最後の状態から描ける。
+- 敵・自弾の `entityDestroyed` は消滅時点の中心座標 `position` と `definitionId` を含む。生成と消滅が同じ tick でも利用できる。旧形式に限り座標がない場合は直近の位置を参照する。
 - `state.status` の型は `StageStatus`。`playing` の間だけ次の tick に進む。`stageCleared` と `gameOver` は終了フレームで、その後の `tick()` は `stageSession.ended` を返す。
 
 ### 4. 保存、復元、リプレイ

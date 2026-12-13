@@ -69,6 +69,8 @@ test("resolves player shot enemy collision and score in the core tick", () => {
     entityId: 3,
     entityKind: "playerShot",
     reason: "collision",
+    definitionId: "playerShot.basic",
+    position: { x: 192, y: 392 },
   });
   assert.deepEqual(frame.value.events[4], {
     type: "entityDestroyed",
@@ -76,6 +78,8 @@ test("resolves player shot enemy collision and score in the core tick", () => {
     entityId: 2,
     entityKind: "enemy",
     reason: "defeated",
+    definitionId: "enemy.scout",
+    position: { x: 192, y: 380 },
   });
   assert.deepEqual(frame.value.events[5], {
     type: "scoreChanged",

@@ -13,6 +13,15 @@ function defeated(entityId: number): GameEvent {
 
 const positionOf = (entityId: number) => ({ x: entityId * 10, y: entityId * 20 });
 
+test("uses each destruction point even before the first draw or across batched ticks", () => {
+  const sparks = new HitSparks(BUDGET);
+  sparks.update(16, [0, 1].map((tick) => ({
+    type: "entityDestroyed", tick, entityId: tick + 4, entityKind: "enemy", reason: "defeated",
+    definitionId: "enemy.scout", position: { x: 34, y: 101 + tick },
+  })), () => assert.fail("must not look up an old position"));
+  assert.deepEqual(sparks.active, [{ x: 34, y: 101, progress: 0 }, { x: 34, y: 102, progress: 0 }]);
+});
+
 test("shows a spark where each defeated enemy was last drawn and ages it out", () => {
   const sparks = new HitSparks(BUDGET);
 

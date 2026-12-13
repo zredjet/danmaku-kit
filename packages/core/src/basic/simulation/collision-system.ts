@@ -34,9 +34,6 @@ type CollisionMetrics = {
   candidates: number;
 };
 
-type EntityKindDestroyedByCollision = "enemy" | "enemyBullet" | "playerShot";
-type EntityDestroyedByCollision = EnemyBulletRuntimeEntity | PlayerShotRuntimeEntity;
-
 /**
  * MVP の collision pair と basic score を deterministic に解決する。
  *
@@ -74,7 +71,7 @@ export function resolveCollisionAndScoring(
       workingEntities = replaceEntity(workingEntities, hitPlayer);
       destroyedEntityIds.add(bulletHit.id);
       events.push(buildPlayerHitEvent(options.tick, hitPlayer, bulletHit));
-      events.push(buildEntityDestroyedEvent(options.tick, bulletHit, "collision"));
+      events.push(buildEntityDestroyedEvent(options.tick, bulletHit));
     } else {
       const enemyContact = findFirstCollision(player, queryCandidates(enemyGrid, player, metrics));
       if (enemyContact) {
@@ -92,14 +89,14 @@ export function resolveCollisionAndScoring(
   function defeat(enemy: EnemyRuntimeEntity) {
     destroyedEntityIds.add(enemy.id);
     score += enemy.scoreOnKill;
-    events.push(buildEntityDestroyedEvent(options.tick, enemy, "defeated"));
+    events.push(buildEntityDestroyedEvent(options.tick, enemy));
     events.push(buildScoreChangedEvent(options.tick, enemy, enemy.scoreOnKill, score));
   }
 
   const shotHits = resolvePlayerShotEnemyHits(workingEntities, enemyGrid, destroyedEntityIds, metrics, options.shotMultiplier);
   for (const hit of shotHits) {
     destroyedEntityIds.add(hit.shot.id);
-    events.push(buildEntityDestroyedEvent(options.tick, hit.shot, "collision"));
+    events.push(buildEntityDestroyedEvent(options.tick, hit.shot));
 
     if (hit.enemyAfterDamage.hp <= 0) {
       defeat(hit.enemy);
@@ -306,35 +303,16 @@ function buildPlayerHitEvent(
 
 function buildEntityDestroyedEvent(
   tick: number,
-  entity: EnemyRuntimeEntity,
-  reason: "defeated",
-): GameEvent;
-function buildEntityDestroyedEvent(
-  tick: number,
-  entity: EntityDestroyedByCollision,
-  reason: "collision",
-): GameEvent;
-function buildEntityDestroyedEvent(
-  tick: number,
-  entity: EnemyRuntimeEntity | EntityDestroyedByCollision,
-  reason: "collision" | "defeated",
+  entity: EnemyRuntimeEntity | EnemyBulletRuntimeEntity | PlayerShotRuntimeEntity,
 ): GameEvent {
-  if (reason === "defeated") {
-    return Object.freeze({
-      type: "entityDestroyed",
-      tick,
-      entityId: entity.id,
-      entityKind: "enemy",
-      reason,
-    });
+  const event = { type: "entityDestroyed", tick, entityId: entity.id } as const;
+  if (entity.kind === "enemyBullet") {
+    return Object.freeze({ ...event, entityKind: entity.kind, reason: "collision" });
   }
-  return Object.freeze({
-    type: "entityDestroyed",
-    tick,
-    entityId: entity.id,
-    entityKind: entity.kind as Exclude<EntityKindDestroyedByCollision, "enemy">,
-    reason,
-  });
+  const position = Object.freeze({ x: entity.position.x, y: entity.position.y });
+  return entity.kind === "enemy"
+    ? Object.freeze({ ...event, entityKind: entity.kind, reason: "defeated", definitionId: entity.definitionId, position })
+    : Object.freeze({ ...event, entityKind: entity.kind, reason: "collision", definitionId: entity.definitionId, position });
 }
 
 function buildScoreChangedEvent(

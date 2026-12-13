@@ -30,6 +30,12 @@ type PickupSpawnedEventItem = Readonly<{
   }>;
 }>;
 
+/** 消滅時の中心座標。旧フレームでは定義 ID と座標がない場合がある。 */
+type DestroyedAt<Id> = Readonly<{
+  definitionId?: Id;
+  position?: Readonly<{ x: number; y: number }>;
+}>;
+
 type EntityDestroyedEvent =
   | Readonly<{
     type: "entityDestroyed";
@@ -37,12 +43,19 @@ type EntityDestroyedEvent =
     entityId: EntityId;
     entityKind: "enemy";
     reason: "defeated";
-  }>
+  }> & DestroyedAt<EnemyId>
   | Readonly<{
     type: "entityDestroyed";
     tick: number;
     entityId: EntityId;
-    entityKind: "enemyBullet" | "playerShot";
+    entityKind: "playerShot";
+    reason: "collision";
+  }> & DestroyedAt<PlayerShotId>
+  | Readonly<{
+    type: "entityDestroyed";
+    tick: number;
+    entityId: EntityId;
+    entityKind: "enemyBullet";
     reason: "collision";
   }>;
 

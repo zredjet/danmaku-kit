@@ -1,4 +1,4 @@
-import type { GameFrame, ReadonlyEntityState } from "@danmaku-kit/core";
+import type { GameFrame } from "@danmaku-kit/core";
 import type { Flight } from "./flight.ts";
 import { sheets, type Sheet } from "./sheets.ts";
 
@@ -12,7 +12,7 @@ export class Effects {
   graze = 0;
   damage = 0;
   bomb = 0;
-  #previous = new Map<number, ReadonlyEntityState>();
+  #previous?: GameFrame;
 
   update(): void {
     this.graze = Math.max(0, this.graze - 1);
@@ -48,23 +48,23 @@ export class Effects {
           this.#spawn("burst", player.position);
           break;
         case "entityDestroyed": {
-          const previous = this.#previous.get(event.entityId);
-          if (!previous) break;
+          if (event.entityKind === "enemyBullet") break;
+          const previous = event.position && event.definitionId ? undefined
+            : this.#previous?.state.entities.find((e) => e.id === event.entityId);
+          const position = event.position ?? previous?.position;
+          if (!position) break;
           if (event.entityKind === "enemy") {
-            const key = previous.definitionId === flight.sector.boss ? "boss" : "burst";
-            this.#spawn(key, previous.position, key === "boss" ? 1.3 : 0.9);
+            const key = (event.definitionId ?? previous?.definitionId) === flight.sector.boss ? "boss" : "burst";
+            this.#spawn(key, position, key === "boss" ? 1.3 : 0.9);
             sound(key);
-          } else if (event.entityKind === "playerShot") {
-            this.#spawn("hit", previous.position, 0.62);
+          } else {
+            this.#spawn("hit", position, 0.62);
             sound("hit");
           }
           break;
         }
       }
     }
-    this.#previous.clear();
-    for (const entity of frame.state.entities) {
-      if (entity.kind === "enemy" || entity.kind === "playerShot") this.#previous.set(entity.id, entity);
-    }
+    this.#previous = frame;
   }
 }

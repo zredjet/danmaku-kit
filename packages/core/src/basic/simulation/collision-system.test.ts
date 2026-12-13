@@ -45,6 +45,8 @@ test("resolves player hit by enemy bullet before player shot damage", () => {
       tick: 7,
       entityId: 4,
       entityKind: "playerShot",
+      definitionId: "playerShot.basic",
+      position: { x: 100, y: 100 },
       reason: "collision",
     },
     {
@@ -52,6 +54,8 @@ test("resolves player hit by enemy bullet before player shot damage", () => {
       tick: 7,
       entityId: 2,
       entityKind: "enemy",
+      definitionId: "enemy.scout",
+      position: { x: 100, y: 100 },
       reason: "defeated",
     },
     {
@@ -113,6 +117,8 @@ test("applies non-lethal player shot damage and destroys the shot", () => {
       tick: 1,
       entityId: 4,
       entityKind: "playerShot",
+      definitionId: "playerShot.basic",
+      position: { x: 100, y: 100 },
       reason: "collision",
     },
   ]);
@@ -141,6 +147,8 @@ test("accumulates same-tick player shot damage and scores a defeated enemy once"
       tick: 2,
       entityId: 4,
       entityKind: "playerShot",
+      definitionId: "playerShot.basic",
+      position: { x: 100, y: 100 },
       reason: "collision",
     },
     {
@@ -148,6 +156,8 @@ test("accumulates same-tick player shot damage and scores a defeated enemy once"
       tick: 2,
       entityId: 5,
       entityKind: "playerShot",
+      definitionId: "playerShot.basic",
+      position: { x: 100, y: 100 },
       reason: "collision",
     },
     {
@@ -155,6 +165,8 @@ test("accumulates same-tick player shot damage and scores a defeated enemy once"
       tick: 2,
       entityId: 2,
       entityKind: "enemy",
+      definitionId: "enemy.scout",
+      position: { x: 100, y: 100 },
       reason: "defeated",
     },
     {
@@ -187,6 +199,8 @@ test("does not hit an already defeated enemy with later same-tick player shots",
       tick: 2,
       entityId: 4,
       entityKind: "playerShot",
+      definitionId: "playerShot.basic",
+      position: { x: 100, y: 100 },
       reason: "collision",
     },
     {
@@ -194,6 +208,8 @@ test("does not hit an already defeated enemy with later same-tick player shots",
       tick: 2,
       entityId: 2,
       entityKind: "enemy",
+      definitionId: "enemy.scout",
+      position: { x: 100, y: 100 },
       reason: "defeated",
     },
     {
@@ -248,6 +264,8 @@ test("chooses colliding candidates by entity id even when input order is differe
     tick: 4,
     entityId: 2,
     entityKind: "enemy",
+    definitionId: "enemy.scout",
+    position: { x: 100, y: 100 },
     reason: "defeated",
   });
 });
