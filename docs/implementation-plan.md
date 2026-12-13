@@ -4,7 +4,35 @@
 
 ## 現在の実装スライス
 
-Phase 3（プレイフィール）の 3-8 まで実装した。内容、検証結果、操作感の確認範囲は [Phase 3 タスク分割](#phase-3-タスク分割プレイフィール) にまとめた。
+Phase 4（再利用性）で別タイトルの起動と、workspace の外での Core と CLI の利用をローカルで検証した。
+Phase 3 の内容、検証結果、操作感の確認範囲は [Phase 3 タスク分割](#phase-3-タスク分割プレイフィール) にまとめた。
+
+## Phase 4 タスク分割（再利用性）
+
+設計 22 の 5 項目を、同一の Core で 2 本のタイトルを動かすことと、配布物を別プロジェクトで利用できることに分けて確認する。
+配布はローカルの npm パッケージまでとし、レジストリへの公開とバージョンの決定は別途扱う。
+
+| ID | 作業 | 完了条件 |
+| --- | --- | --- |
+| 4-1 | タイトル固有のデータと共通ランタイムの分離 | 同じエントリーに設定、content、画像、タイトル名を渡し、相手のデータを含めずにビルドできる |
+| 4-2 | Core API 整理 | 公開 API からシミュレーション条件を取得でき、タイトル固有コードや内部 import を使わずにプレイ、復元、再生ができる |
+| 4-3 | CLI と Core の配布準備 | 外部プロジェクトに JS と型定義をインストールし、CLI のヘルプ、バージョン、検証、終了コードと TS からの利用を確認する |
+| 4-4 | 別タイトルのサンプル | optional feature を使わない LUMEN TIDE を用意し、ヘッドレス実行とブラウザで試す。別タイトルの記録は混用できない |
+| 4-5 | 利用ガイド | 初期設定、ビルド、独自タイトルへの差し替え、検証方法と制約を記載する |
+
+### Phase 4 の実装と検証結果（2026-12-13）
+
+- 4-1　`apps/sample-title/vite/title-config.ts` が設定、content、画像、出力先を各タイトルのディレクトリから選ぶ。共通の HTML と HUD にタイトル名を渡す。両方の本番ビルドを検査し、ステージ ID と埋め込んだ自機画像が互いに混ざらないこと、どちらにも開発用の機能が入らないことを確認した。
+- 4-2　`core.simulation` は更新頻度、プレイ領域、開始座標を読み取り専用で返す。`StageStatus` を型として公開した。Core の値の root export は `createDanmakuCore` だけを維持した。`tests/core-host.test.ts` では同じ ID を使う 2 つの定義を読み込み、得点、保存、復元、リプレイが混ざらないことを確かめた。既存の state hash と再生の golden に変更はない。
+- 4-3　`npm run pack:local` が Core と CLI の JS、型定義、ガイドを `dist/packages/` の 2 本の tarball にまとめる。`npm run test:packages` ではリポジトリ外の一時プロジェクトにオフラインでインストールした。公開入口と feature 5 種の型検査、内部 import の拒否、2 本のゲームの開始と復元、CLI のヘルプとバージョン、終了コード 0、1、2 を確認した。依存する yaml はテスト時にインストール済みのものを使う。
+- 4-4　`lumen-tide@content.1` の normal は 4 波、13 体。固定入力で無操作なら tick 1047 に終了、連射なら tick 1135 に 11 体撃破で 2,220 点、40 tick ごとに左右を往復して連射すると tick 1387 に全 13 体撃破で 2,580 点。連射の記録は追加機能未登録の Core で最終状態まで一致し、DANMAKU KIT では保存データとリプレイの両方を拒否した。
+- 4-5　[別タイトルの追加](new-title.md)、[Core API](core-api.md)、[CLI](validate-content.md) と [README](../README.md) に手順をまとめた。
+
+`npm run check` で型検査、756 件のテスト、両タイトルの診断 0 件、本番ビルド、配布物の検証が成功。`npm run test:browser` は Chromium 28 件が成功した。
+LUMEN TIDE の本番 HTML を Chromium で直接開き、クリアとリプレイの両方で 2,220 点・残機 2 を確認した。WebKit での直接起動と一時停止も確認した。
+この検証はローカルで実施した。レジストリ公開、GitHub Actions、他 OS での動作確認は含まない。
+
+## 実装経緯
 
 名称の変更（Phase 2B の完了後）: project を danmaku-kit と名付け、package を `@danmaku-kit/core`（`packages/core`）、`@danmaku-kit/validate-content`、`@danmaku-kit/sample-title`、Core の公開 API を `createDanmakuCore()` / `DanmakuCore` / `DanmakuCoreOptions` / `DanmakuCoreFeature`、browser の debug hook を `window.__DANMAKU_KIT_DEBUG_STATE__` / `__DANMAKU_KIT_DEBUG_REPLAY__`、sample title の画面の title を DANMAKU KIT に変えた。state hash の xxHash64 seed（ASCII の "SHOOTING"、`STATE_HASH_XXHASH64_SEED`）と、test の fixture の `contentVersion`（`shooting-sample@content.*`）は、serialize と state hash の golden に入る値なので変えていない。以下の記録の package 名と path は新しい名前に置き換えてある。
 
@@ -145,7 +173,7 @@ Done:
 
 - Phase 3-1 で `graze` を追加し、sample stage 1 の固定入力で従来の得点とクリア時刻を保ちながらグレイズ 3 回を記録した。
 
-- Phase 3-2〜3-8 でボムと弾消し、撃破とボムの演出、属性切替、ランク、リプレイ再生を追加した。操作は [README](../README.md) と [リプレイの記録と再生](replay.md) を参照。次の開発範囲は設計 22 の Phase 4（再利用性）。
+- Phase 3-2〜3-8 でボムと弾消し、撃破とボムの演出、属性切替、ランク、リプレイ再生を追加した。操作は [README](../README.md) と [リプレイの記録と再生](replay.md) を参照。
 
 Phase 1C-1 は診断と出力の安定した契約、Phase 1C-2 は実績ある YAML parser と source span 付き診断の CLI 接続、Phase 1C-3 は静的 fixture と実プロセスの JSON / human golden contract を固定した。Phase 1C-4 は renderer / browser field を含まない headless debug state summary と、summary から値を復元せず deterministic snapshot、順序付き frame event、side 別 input、side status を比較する field-level replay divergence artifact を固定した。
 

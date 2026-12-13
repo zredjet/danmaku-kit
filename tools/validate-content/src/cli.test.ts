@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { createMinimumDefinition } from "../../../tests/fixtures/minimum-game-definition.ts";
 import type { LoadContentSourceResult } from "./content-loader.ts";
@@ -44,16 +47,53 @@ test("rejects unknown, duplicate, missing, and unsupported CLI arguments", () =>
   }
 });
 
-test("prints help without loading content", async () => {
-  const capture = createIoCapture();
+test("prints help and the package version without loading content", async () => {
+  const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  assert.match(VALIDATE_CONTENT_USAGE, /^Usage: validate-content/);
+  assert.match(VALIDATE_CONTENT_USAGE, /-h, --help/);
+  assert.match(VALIDATE_CONTENT_USAGE, /--version/);
+  assert.match(VALIDATE_CONTENT_USAGE, /Exit codes:/);
+  for (const option of ["--help", "-h", "--version"]) {
+    const capture = createIoCapture();
+    const exitCode = await runValidateContentCli([option], capture.io, {
+      loadSource: async () => { throw new Error("must not load"); },
+    });
+    assert.equal(exitCode, 0);
+    assert.equal(capture.stdout(), option === "--version" ? `${version}\n` : VALIDATE_CONTENT_USAGE);
+    assert.equal(capture.stderr(), "");
+  }
+});
 
-  const exitCode = await runValidateContentCli(["--help"], capture.io, {
-    loadSource: async () => { throw new Error("must not load"); },
-  });
+test("runs help and version through the package bin from a different working directory", async () => {
+  const root = new URL("../", import.meta.url);
+  const { bin, version } = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+  const entry = fileURLToPath(new URL(bin["validate-content"], root));
+  for (const option of ["--help", "-h", "--version"]) {
+    const result = spawnSync(process.execPath, ["--experimental-strip-types", entry, option], {
+      cwd: new URL("../../../fixtures/", import.meta.url),
+      encoding: "utf8",
+      timeout: 10_000,
+      windowsHide: true,
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, option === "--version" ? `${version}\n` : VALIDATE_CONTENT_USAGE);
+    assert.equal(result.stderr, "");
+  }
+});
 
-  assert.equal(exitCode, 0);
-  assert.equal(capture.stdout(), VALIDATE_CONTENT_USAGE);
-  assert.equal(capture.stderr(), "");
+test("requires help and version to stand alone while respecting JSON argument errors", async () => {
+  for (const argv of [
+    ["--help", "--format", "json"],
+    ["--format", "json", "-h"],
+    ["--version", "--format", "json"],
+    ["--format", "json", "--game-definition", "-h", "--content-root", "content"],
+  ]) {
+    const capture = createIoCapture();
+    assert.equal(await runValidateContentCli(argv, capture.io), 2);
+    assert.equal(JSON.parse(capture.stdout()).diagnostics[0].code, "tool.invalidArguments");
+    assert.equal(capture.stderr(), "");
+  }
 });
 
 test("prints JSON argument errors with tool exit code two", async () => {

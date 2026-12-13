@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { formatValidateContentHuman, formatValidateContentJson } from "./output-format.ts";
 import { createOwnToolErrorRunResult } from "./output.ts";
 import {
@@ -22,24 +24,37 @@ export type ValidateContentCliIo = Readonly<{
 
 type ParseCliArgumentsResult =
   | Readonly<{ ok: true; kind: "help" }>
+  | Readonly<{ ok: true; kind: "version" }>
   | Readonly<{ ok: true; kind: "run"; options: ValidateContentCliOptions }>
   | Readonly<{ ok: false; message: string; format: ValidateContentFormat }>;
 
 export const VALIDATE_CONTENT_USAGE = [
   "Usage: validate-content --game-definition <file.yaml> --content-root <directory> [--format human|json]",
+  "       validate-content --help | -h | --version",
+  "",
+  "Validate a game's YAML definitions, references, feature settings and patterns.",
   "",
   "Options:",
-  "  --game-definition <path>  Title metadata YAML file",
-  "  --content-root <path>      Root directory containing split content YAML",
-  "  --format <human|json>      Output format (default: human)",
-  "  --help                     Show this help",
+  "  --game-definition <path>  Game metadata YAML file (required)",
+  "  --content-root <path>     Directory with assets/manifest.yaml and content folders (required)",
+  "  --format <human|json>     Write diagnostics to stdout (default: human)",
+  "  -h, --help                Show this help and exit",
+  "  --version                 Show the validate-content package version and exit",
+  "",
+  "Example:",
+  "  validate-content --game-definition config/game-definition.yaml --content-root content --format json",
+  "",
+  "Exit codes:",
+  "  0  Valid (warnings allowed), help or version",
+  "  1  Content validation failed",
+  "  2  Invalid arguments, file access or tool failure",
   "",
 ].join("\n");
 
 /**
  * validate-content CLIを、process globalへ直接依存しない形で実行する。
  *
- * help以外の結果はvalidation/tool errorを問わずstdoutへ選択formatで1回出力する。
+ * help と version は単独で表示する。検証結果と tool error は stdout へ選択 format で 1 回出力する。
  * stderrはentry point自身が出力不能になった最終fallbackだけに予約する。
  */
 export async function runValidateContentCli(
@@ -54,6 +69,19 @@ export async function runValidateContentCli(
   }
   if (parsed.kind === "help") {
     return await writeCliOutput(io, VALIDATE_CONTENT_USAGE, 0);
+  }
+  if (parsed.kind === "version") {
+    try {
+      // src/cli.ts と配布用の dist/cli.js の両方から、自分の package の version を読む。
+      const { version }: { version?: unknown } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+      if (typeof version !== "string" || !version || /\s/u.test(version)) {
+        throw new Error("Invalid validate-content package version");
+      }
+      return await writeCliOutput(io, `${version}\n`, 0);
+    } catch (cause) {
+      const result = createOwnToolErrorRunResult("", "tool.unexpected", safeErrorMessage(cause));
+      return await writeCliOutput(io, formatResult(result, "human"), result.exitCode);
+    }
   }
 
   const { options } = parsed;
@@ -71,10 +99,6 @@ export async function runValidateContentCli(
 
 /** CLI argvを重複・未知optionを拒否する厳密な設定値へ変換する。 */
 export function parseValidateContentArguments(argv: readonly string[]): ParseCliArgumentsResult {
-  if (argv.length === 1 && argv[0] === "--help") {
-    return Object.freeze({ ok: true, kind: "help" });
-  }
-
   const errorFormat = detectRequestedFormat(argv);
   let gameDefinitionPath: string | undefined;
   let contentRoot: string | undefined;
@@ -83,6 +107,12 @@ export function parseValidateContentArguments(argv: readonly string[]): ParseCli
 
   for (let index = 0; index < argv.length; index += 1) {
     const option = argv[index]!;
+    if (option === "--help" || option === "-h" || option === "--version") {
+      if (argv.length !== 1) {
+        return argumentError(`${option} must be used alone`, errorFormat);
+      }
+      return Object.freeze({ ok: true, kind: option === "--version" ? "version" : "help" });
+    }
     if (option !== "--game-definition" && option !== "--content-root" && option !== "--format") {
       return argumentError(`Unknown option: ${option}`, errorFormat);
     }
@@ -91,7 +121,7 @@ export function parseValidateContentArguments(argv: readonly string[]): ParseCli
     }
     seen.add(option);
     const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) {
+    if (value === undefined || value.startsWith("--") || value === "-h") {
       return argumentError(`Missing value for ${option}`, errorFormat);
     }
     index += 1;

@@ -6,6 +6,10 @@
 最初の設計書は [docs/design.md](docs/design.md) にあります。実装順序は
 [docs/implementation-plan.md](docs/implementation-plan.md) で管理します。
 
+Phase 4 で、共通のランタイムを使う別タイトル **LUMEN TIDE** と、Core と CLI のローカル配布物を追加した。
+独自タイトルの作り方は [タイトルの追加](docs/new-title.md)、外部プロジェクトでの利用は
+[Core API](docs/core-api.md) と [validate-content](docs/validate-content.md) を参照。
+
 [Phase 3（プレイフィール）](docs/implementation-plan.md#phase-3-タスク分割プレイフィール) の 3-8 まで実装した。
 サンプルでは、敵弾をかすめると `GRAZE` が増える。自機と同じ色の弾は接触すると吸収し、逆の色の敵にはショットが 2 倍効く。
 ボムは敵弾を消し、敵全体にダメージを与える。得点、被弾、ボム使用によって `RANK` が変化し、その後に登場する敵の弾速と発射間隔に反映される。
@@ -33,8 +37,14 @@ npm install
 npm run build
 ```
 
-[`apps/sample-title/index.html`](apps/sample-title/index.html) をブラウザで開き、タイトル画面で Enter を押す。
-サーバーは不要。`apps/sample-title/dist/index.html` からも起動できる。別の場所へ移すときは `dist` フォルダーごとコピーする。
+ビルド後、遊びたいタイトルの HTML をブラウザで開き、Enter を押す。
+
+| タイトル | 直接開くファイル | 内容 |
+| --- | --- | --- |
+| DANMAKU KIT | [`apps/sample-title/index.html`](apps/sample-title/index.html) または `apps/sample-title/dist/index.html` | ボム、属性切替、グレイズ、ランク、アイテムのある 6 波 |
+| LUMEN TIDE | `apps/lumen-tide/dist/index.html` | 海の生き物をモチーフにした 4 波。矢印キー、Shift、Z だけで攻略する |
+
+サーバーは不要。別の場所へ移すときは各タイトルの `dist` フォルダーごとコピーする。
 直接開いたときは最後にビルドした内容で動くので、ソースや画像を変更したら `npm run build` を再実行する。
 
 ## 開発コマンド
@@ -44,7 +54,7 @@ npm run build
 - Node.js 24 以上
 - npm 11 系
 - Node の `--experimental-strip-types` で TypeScript source を直接実行する
-- Core の package export は `src/basic/index.ts` を指す source TS export であり、配布用 `dist` はまだ作らない
+- workspace の Core は TypeScript ソースを参照する。ローカル配布用の JavaScript と型定義は `npm run pack:local` で作る
 - workspace package の import 検証を含むため、初回は `npm install` で workspace symlink を作成する
 - CI / clean checkout では `npm ci` を使う
 
@@ -53,7 +63,10 @@ npm install
 npm run check
 ```
 
-`npm run check` は型検査、test、sample app の content 検証、sample app の production build を順に実行する。sample app（`apps/sample-title`、Vite + Phaser）は次で起動する。content は `apps/sample-title/config/game-definition.yaml` と `apps/sample-title/content/` にあり、dev server は変更を検証して page を再読み込みせずに反映する（gameplay の変更は stage を始め直し、sprite の path の変更は texture を読み直し、検証の error は画面の下端に出して古い content のまま動かす。読み込み済みの sprite や view pool に収まらない変更だけ page を読み込み直す）。
+`npm run check` は型検査、テスト、両タイトルの content 検証と本番ビルド、別プロジェクトにインストールした Core と CLI の検証を行う。
+開発サーバーは DANMAKU KIT なら次のコマンド、LUMEN TIDE なら `npm run dev:lumen-tide` で起動する。
+各タイトルの `config/game-definition.yaml` と `content/` の変更はその場で検証される。ゲームの内容を変更するとステージが再開し、
+画像のパスを変更するとテクスチャを読み直す。設定に誤りがあると画面下端に診断が表示され、修正するまで以前の内容で動作する。
 
 ```sh
 npm run dev
@@ -66,8 +79,8 @@ sample app の操作:
 | 移動 | 矢印 key |
 | 低速移動（当たり判定を表示） | Shift |
 | shot | Z |
-| ボム（3 個、押した瞬間に使用） | X |
-| 青と赤の属性を切り替える | C |
+| ボム（DANMAKU KIT のみ、3 個） | X |
+| 青と赤の属性を切り替える（DANMAKU KIT のみ） | C |
 | 最新のリプレイを再生（タイトル・結果画面） | V |
 | 開始 / 再生中や結果画面からタイトルへ戻る | Enter、Space |
 | 一時停止 / 再開（リプレイも共通） | P、Esc |
@@ -88,6 +101,10 @@ npm run test:browser
 | コマンド | 内容 |
 | --- | --- |
 | `npm run validate-content:sample` | sample app の content を validate-content の CLI で検証し、JSON で出力する |
+| `npm run validate-content:lumen-tide` | LUMEN TIDE の設定と content を検証する |
+| `npm run build:lumen-tide` | LUMEN TIDE だけをビルドする |
+| `npm run pack:local` | Core と CLI の npm パッケージを `dist/packages/` に生成する |
+| `npm run test:packages` | パッケージを再生成し、一時プロジェクトで型検査、起動、復元、CLI 実行を確認する |
 | `npm run validate-content -- --game-definition <file> --content-root <dir> --format human` | 任意の content を検証する。content の最小の例は `docs/content-authoring/examples/`、診断の code ごとの説明は `docs/content-authoring/error-guide.md` にある |
 | `UPDATE_SAMPLE_TITLE_GOLDENS=1 npm test` | sample stage 1 の headless replay golden を作り直す（差分を確かめてから commit する） |
 | `npm run update-validate-content-goldens` | validate-content の CLI golden を作り直す |

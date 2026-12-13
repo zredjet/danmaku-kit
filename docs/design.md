@@ -1401,9 +1401,10 @@ Core の content validation error は optional context として index 付き `s
 
 CLI process contract:
 
-- `--game-definition` と `--content-root` は必須、`--format human|json` は省略時 `human` とする。
+- 検証時は `--game-definition` と `--content-root` が必須。`--format human|json` は省略時 `human` とする。
+- `-h` / `--help` と `--version` はそれぞれ単独で実行し、検証を開始せずに説明または CLI のバージョンを標準出力に書く。使い方は [CLI ガイド](validate-content.md) にある。
 - 未知 option、重複 option、値欠落、未知 format は `tool.invalidArguments`、exit code 2 とする。
-- help 以外の formatted result は validation error と tool error を含め stdout へ 1 回だけ出す。JSON 利用者が同じ stream だけで結果を読めることを優先する。
+- 検証結果は validation error と tool error を含め stdout へ 1 回だけ出す。JSON 利用者が同じ stream だけで結果を読めることを優先する。
 - stderr は entry point 自身が結果を format / write できない最終 failure だけに予約する。stdout / stderr の stream callback と非同期 error event を待機し、pipe 切断時も未処理例外ではなく exit code 2 へ正規化する。
 - file read、permission、directory read failure は `tool.readFailed`、予期しない例外は `tool.unexpected`、ともに exit code 2 とする。
 
@@ -1508,7 +1509,9 @@ DSL の失敗時挙動:
 
 ## 20. 再利用可能な Core API
 
-別タイトルで再利用するため、Core の公開 API は小さく保つ。
+別タイトルで再利用するため、Core の公開 API は小さく保つ。[Core API ガイド](core-api.md) に実行できる最小例がある。
+ホストは `core.simulation` から時計の基準（60 tick/秒）、プレイ領域（384 × 448）、自機の初期座標（192, 400）を参照する。
+これらは固定の読み取り専用情報で、保存形式と state hash には項目を追加しない。ステージ状態の型 `StageStatus` は root から取得できる。
 
 以下の型例は、現在実装済みの public method、現在実装済みの public DTO contract、
 future API を分けて示す。現在実装済みの public method は
@@ -1740,6 +1743,11 @@ type CoreResult<T> =
 
 type DanmakuCore = {
   coreVersion: string;
+  readonly simulation: Readonly<{
+    ticksPerSecond: number;
+    playfield: Readonly<{ width: number; height: number }>;
+    playerStartPosition: Readonly<{ x: number; y: number }>;
+  }>;
   load(definition: GameDefinition): CoreResult<LoadedGame>;
 };
 
@@ -2325,6 +2333,11 @@ Phase 2B（Authoring / content expansion）は完了した。上の 9 項目を 
 - サンプル別タイトル content
 - ドキュメント整備
 
+共通ランタイムにタイトル単位で設定、YAML、画像、名称を渡す。LUMEN TIDE は optional feature を使わない例で、
+[タイトル追加ガイド](new-title.md) にファイル構成と手順をまとめた。Core と CLI は workspace の source TS export を維持し、
+ローカル配布時に同じ公開入口と bin から JS と型定義を生成する。`npm run test:packages` は 2 つの npm パッケージを
+一時プロジェクトにインストールし、外部利用時の型と実行結果を確認する。レジストリ公開は行わない。
+
 ## 23. 初期マイルストーン
 
 最初の playable milestone は Phase 2A の完了条件とし、以下を目標にする。
@@ -2379,3 +2392,5 @@ Phase 2A（Minimum playable）は完了した。Core に path movement、enemy b
 Phase 2B（Authoring / content expansion）は完了した。最初の optional feature module として pickup を Core の determinism contract（serialize、state hash、restore、replay）を保って足し、Pattern DSL に `repeat`、`radial`、`stream`、difficulty の `if` と意味の検証を加えた。sample app には content の hot reload、dev / test build の Preview（単体再生、1 tick 送り、overlay、dev-only の cheat、start paused）を置き、content authoring の examples と error guide、sample content spec を test で content と Core の code に同期させ、Preview の決定的な画面の browser regression test と CI の browser job を足した。判定は `docs/implementation-plan.md` の「Phase 2B 完了判定」にある。
 
 Phase 3 は 3-8 まで実装した。ボム、グレイズ、属性切替、ランクを使う sample stage 1 の記録をそのまま再生できる。検証結果と操作感の確認範囲は `docs/implementation-plan.md` の「Phase 3 タスク分割」に置く。
+
+Phase 4 のローカル配布と別タイトルでの再利用の検証範囲は [実装計画](implementation-plan.md#phase-4-タスク分割再利用性) にまとめた。
