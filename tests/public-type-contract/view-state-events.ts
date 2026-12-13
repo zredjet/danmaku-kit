@@ -59,6 +59,9 @@ const entity: ReadonlyEntityState = {
   definitionId: "enemy.scout",
   position: { x: 192, y: -16 },
 };
+const visibleEnemy: ReadonlyEntityState = { ...entity, hp: 4 };
+// @ts-expect-error HP belongs to a readonly frame.
+visibleEnemy.hp = 9;
 const playerEntity: ReadonlyEntityState = {
   id: 1,
   kind: "player",

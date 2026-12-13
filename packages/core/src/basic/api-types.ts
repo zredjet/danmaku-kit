@@ -25,8 +25,8 @@ export type StartStageOptions = {
 /**
  * 1 tick 終了時点の gameplay state。
  *
- * renderer / debug HUD が読む表示用 snapshot。HP や pattern cursor のような内部 component は、
- * serialize / state hash 用の内部 DTO 側で扱い、この型へは直接混ぜない。
+ * renderer / debug HUD が読む表示用 snapshot。敵の現在 HP は表示用に投影する。
+ * pattern cursor などの内部 component は serialize / state hash 用の DTO 側で扱う。
  */
 export type ReadonlyGameState = Readonly<{
   tick: number;

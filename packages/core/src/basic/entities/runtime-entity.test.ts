@@ -143,8 +143,9 @@ test("projects runtime components to public readonly snapshots without leaking i
     kind: "enemy",
     definitionId: "enemy.scout",
     position: { x: 192, y: -16 },
+    hp: 10,
   });
-  assert.equal("hp" in snapshot, false);
+  assert.equal("hp" in playerSnapshot, false);
   assert.equal("pathId" in snapshot, false);
   assert.equal("collisionRadius" in snapshot, false);
   assert.equal(Object.isFrozen(snapshot), true);

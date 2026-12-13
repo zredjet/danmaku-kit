@@ -86,6 +86,7 @@ test("spawns enemy bullets from fireOnSpawn patterns deterministically", () => {
       kind: "enemy",
       definitionId: "enemy.scout",
       position: { x: 192, y: 80 },
+      hp: 10,
     },
     {
       id: 3,
@@ -391,6 +392,7 @@ test("spawns enemy entities from the stage timeline deterministically", () => {
       kind: "enemy",
       definitionId: "enemy.scout",
       position: { x: 192, y: -16 },
+      hp: 10,
     },
   ]);
   assert.equal(Object.isFrozen(spawnFrame.value.state.entities), true);

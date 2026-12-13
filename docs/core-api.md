@@ -117,6 +117,7 @@ console.log(last.tick, last.state.status, last.state.score);
 - `input.tick` は 0 から始め、成功したら 1 増やす。無入力でも 1 tick につき 1 件渡す。`axes.moveX` と `axes.moveY` はそれぞれ `-1`、`0`、`1` のいずれか。
 - `held` は押下中、`pressed` は押した瞬間、`released` は離した瞬間のアクション配列。1 回の描画で複数 tick 進める場合、押した瞬間と離した瞬間はそれぞれ 1 回だけ渡す。基本操作は `shot` と `focus`。
 - `GameFrame.state.entities` の各要素を `id` で追跡し、`definitionId` からタイトルの素材を引く。`state.player` と `state.score` は HUD に使える。`state.features?.pickups` は基本の entity 配列とは別に描画する。
+- `kind === "enemy"` なら `hp` は命中・ボムを反映した現在値。旧フレームも扱うため型は省略可能だが、Phase 5 の出力では生存中の敵に必ず含める。初期値は敵定義の `hp` を参照する。
 - `GameFrame.events` はその tick 限りの通知。複数 tick をまとめて進めてもイベントは各 tick 分処理し、画面は最後の状態から描ける。
 - `state.status` の型は `StageStatus`。`playing` の間だけ次の tick に進む。`stageCleared` と `gameOver` は終了フレームで、その後の `tick()` は `stageSession.ended` を返す。
 

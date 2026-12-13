@@ -24,6 +24,8 @@ export type ReadonlyEntityState =
     kind: "enemy";
     definitionId: EnemyId;
     position: Vector2;
+    /** 衝突とボムの解決後の現在値。旧フレームとの型互換のため省略可。新規出力には常に含める。 */
+    hp?: number;
   }>
   | Readonly<{
     id: EntityId;
@@ -61,6 +63,7 @@ export function toReadonlyEntityState(entity: RuntimeEntityState): ReadonlyEntit
         kind: "enemy",
         definitionId: entity.definitionId,
         position: entity.position,
+        hp: entity.hp,
       });
     case "enemyBullet":
       return freezeSnapshot({

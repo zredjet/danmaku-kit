@@ -29,6 +29,7 @@ export class Flight {
   readonly route: Route;
   readonly carried: number;
   #playback?: ReplaySession;
+  #bossId?: number;
   frame?: GameFrame;
   bossHp = 0;
   focus = false;
@@ -90,18 +91,13 @@ export class Flight {
     this.focus = this.#record[this.tick]!.held.includes("focus");
     this.frame = frame;
     this.tick++;
-    let damage = false;
     for (const event of frame.events) {
       if (event.type === "entityDestroyed" && event.entityKind === "enemy") this.kills++;
-      if (event.type === "bombUsed" || (event.type === "entityDestroyed" && event.entityKind === "playerShot")) {
-        damage = true;
-      }
+      if (event.type === "entitySpawned" && event.definitionId === this.sector.boss) this.#bossId = event.entityId;
     }
-    // 公開 frame は HP を含まないため、登場時とダメージがあり得る tick だけ snapshot を読む。
-    if (frame.tick === this.bossTick || (this.bossHp && damage)) {
-      const saved = unwrap((this.#playback ?? this.#session).serialize());
-      const boss = saved.state.runtimeEntities.find((e) => e.kind === "enemy" && e.definitionId === this.sector.boss);
-      this.bossHp = boss?.kind === "enemy" ? boss.hp : 0;
+    if (this.#bossId !== undefined) {
+      const boss = frame.state.entities.find((e) => e.id === this.#bossId);
+      this.bossHp = boss?.kind === "enemy" ? boss.hp ?? this.bossMax : 0;
     }
     return frame;
   }

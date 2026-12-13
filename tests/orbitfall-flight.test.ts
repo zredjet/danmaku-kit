@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createDanmakuCore, type InputFrame } from "@danmaku-kit/core";
+import { createDanmakuCore, type InputFrame, type LoadedGame } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
@@ -161,15 +161,30 @@ function loseAndReplay(flight: Flight) {
 }
 
 test("campaign banks cleared scores only, resets stocks on retry and ends after the third boss", () => {
-  const orbit = new Flight(game, definition, "campaign");
+  let snapshots = 0;
+  const monitored: LoadedGame = {
+    ...game,
+    startStage(options) {
+      const result = game.startStage(options);
+      if (!result.ok) return result;
+      const session = result.value;
+      return { ...result, value: {
+        tick: (input) => session.tick(input),
+        serialize() { snapshots++; return session.serialize(); },
+      } };
+    },
+  };
+  const orbit = new Flight(monitored, definition, "campaign");
   fresh(orbit, 0, 0);
   assert.throws(() => orbit.next());
   assert.throws(() => orbit.replay());
   clear(orbit);
+  assert.equal(snapshots, 0, "HP display does not serialize a stage");
   assert.ok(orbit.canAdvance);
   const failed = orbit.next();
   fresh(failed, 1, orbit.score);
   loseAndReplay(failed);
+  const afterRecording = snapshots;
   const reentry = failed.retry();
   fresh(reentry, 1, orbit.score);
   assert.equal(reentry.route, "campaign");
@@ -178,6 +193,7 @@ test("campaign banks cleared scores only, resets stocks on retry and ends after 
   const facility = reentry.next();
   fresh(facility, 2, reentry.score);
   clear(facility);
+  assert.equal(snapshots, afterRecording);
   assert.equal(facility.score, orbit.frame!.state.score + reentry.frame!.state.score + facility.frame!.state.score);
   assert.equal(facility.canAdvance, false);
   assert.throws(() => facility.next());

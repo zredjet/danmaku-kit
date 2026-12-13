@@ -10,9 +10,9 @@ import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 import { createOrbitfallPilot } from "./fixtures/orbitfall-inputs.ts";
 
 const stages = [
-  { stageId: "stage.01_orbit", boss: "enemy.warden", arrival: 1440 },
-  { stageId: "stage.02_reentry", boss: "enemy.seraph", arrival: 1560 },
-  { stageId: "stage.03_core", boss: "enemy.citadel", arrival: 1680 },
+  { stageId: "stage.01_orbit", boss: "enemy.warden", arrival: 1440, ticks: 2009, score: 11640 },
+  { stageId: "stage.02_reentry", boss: "enemy.seraph", arrival: 1560, ticks: 2707, score: 16480 },
+  { stageId: "stage.03_core", boss: "enemy.citadel", arrival: 1680, ticks: 2451, score: 26900 },
 ] as const;
 
 function read<T>(result: CoreResult<T>): T {
@@ -83,7 +83,7 @@ function verifyReplay(snapshot: SerializedGameState, finalFrame: GameFrame, inpu
   assert.deepEqual(read(replay.serialize()), { ...snapshot, replayCursor: inputs.length });
 }
 
-for (const { stageId, boss, arrival } of stages) {
+for (const { stageId, boss, arrival, ticks, score } of stages) {
   test(`ORBITFALL / ${stageId} starts fresh and standing still costs all lives`, () => {
     const session = start(stageId);
     const hits: number[] = [];
@@ -133,6 +133,8 @@ for (const { stageId, boss, arrival } of stages) {
       if (frame.state.status !== "playing") break;
     }
     assert.ok(frame && checkpoint);
+    assert.equal(inputs.length, ticks);
+    assert.equal(frame.state.score, score);
     assert.equal(frame.state.status, "stageCleared");
     assert.ok(frame.tick >= 30 * ticksPerSecond);
     assert.equal(frame.state.player.lives, 3);
@@ -146,6 +148,10 @@ for (const { stageId, boss, arrival } of stages) {
     // ボス戦の途中から、ボムを使う分岐と元の入力での再開を別々に確認する。
     const defense = read(game.restore(checkpoint));
     const pulse = read(defense.tick({ ...idle(checkpoint.expectedTick), pressed: ["bomb"] }));
+    const savedBoss = read(defense.serialize()).state.runtimeEntities.find((e) => e.definitionId === boss);
+    const visibleBoss = pulse.state.entities.find((e) => e.definitionId === boss);
+    assert.ok(savedBoss?.kind === "enemy" && visibleBoss?.kind === "enemy");
+    assert.equal(visibleBoss.hp, savedBoss.hp);
     assert.ok(pulse.events.some(({ type }) => type === "bulletsCleared"));
     assert.equal(pulse.state.features?.bombCount, 1);
     assert.equal(pulse.state.status, "playing");

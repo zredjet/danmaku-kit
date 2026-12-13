@@ -163,6 +163,7 @@ test("resolves enemy bullet player collision in the core tick", () => {
       kind: "enemy",
       definitionId: "enemy.scout",
       position: { x: 192, y: 392 },
+      hp: 10,
     },
   ]);
 
