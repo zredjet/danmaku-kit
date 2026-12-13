@@ -105,6 +105,7 @@ const SAMPLE_TITLE_PACKAGE_IMPORT_RULES = Object.freeze([
   // dev / test build 専用の Preview（`preview/`）は、選んだ対象を合成した content を Core で load する。
   { specifier: "@danmaku-kit/core", allowedImporters: ["main.ts", "runtime/", "preview/", "virtual-modules.d.ts"] },
   // Core を作る entry だけが optional feature を登録する。
+  { specifier: "@danmaku-kit/core/features/graze", allowedImporters: ["main.ts"] },
   { specifier: "@danmaku-kit/core/features/pickup", allowedImporters: ["main.ts"] },
   { specifier: "phaser", allowedImporters: ["main.ts", "runtime/phaser/"] },
   { specifier: "virtual:sample-title/game-definition", allowedImporters: ["main.ts"] },

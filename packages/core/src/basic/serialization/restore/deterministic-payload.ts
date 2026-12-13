@@ -54,6 +54,7 @@ const RESTORE_ENABLED_FEATURE_STATE_KEYS = Object.freeze([
 type ValidatedRestoreEnabledFeatureState = SerializedEnabledFeatureState;
 
 export type ValidatedRestoreDeterministicPayload = Readonly<{
+  maxEnemyBulletSpawns: number;
   activeEntities: readonly RuntimeEntityState[];
   /** active entity の id と、その id を採番した tick。 */
   entityAllocationTicks: ReadonlyMap<number, number>;
@@ -193,6 +194,7 @@ export function parseRestoreDeterministicPayload(
   }
 
   return okResult(Object.freeze({
+    maxEnemyBulletSpawns: runtimeEntitiesContract.value.maxEnemyBulletSpawns,
     activeEntities: runtimeEntitiesContract.value.activeEntities,
     entityAllocationTicks: runtimeEntitiesContract.value.allocationTicks,
     enabledFeatureStates: enabledFeatureStateContract.value,

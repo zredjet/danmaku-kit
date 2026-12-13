@@ -15,5 +15,7 @@ export type ReadonlyPickupState = Readonly<{
 
 /** 有効な optional feature が frame に出す state。basic の `entities` とは分け、feature が有効な content だけが持つ。 */
 export type ReadonlyFeatureFrameState = Readonly<{
+  /** ステージ開始からの累計。graze が有効な場合だけ持つ。 */
+  grazeCount?: number;
   pickups?: readonly ReadonlyPickupState[];
 }>;

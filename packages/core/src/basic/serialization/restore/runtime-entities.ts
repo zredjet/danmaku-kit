@@ -46,6 +46,7 @@ const RESTORE_RUNTIME_ENTITY_ALL_KEYS = Object.freeze([
 
 /** 検証済みの active entity と、active enemy の pattern runner。 */
 export type ValidatedRestoreRuntimeEntities = Readonly<{
+  maxEnemyBulletSpawns: number;
   activeEntities: readonly RuntimeEntityState[];
   patternRunners: readonly EnemyPatternRunner[];
   /** active entity の id と、その id を採番した tick（自機は stage の開始前の -1）。feature の restore が採番順の検証に使う。 */
@@ -190,6 +191,7 @@ export function validateRestoreRuntimeEntities(
   }
 
   return okResult(Object.freeze({
+    maxEnemyBulletSpawns: allocationEnvelope.value.maxEnemyBulletSpawns,
     activeEntities: Object.freeze(activeEntities),
     patternRunners: patternRunners.value,
     allocationTicks: new Map([

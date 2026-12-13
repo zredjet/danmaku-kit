@@ -4,21 +4,24 @@ import type { GameEvent } from "../events/game-event.ts";
 import type { ReadonlyFeatureFrameState } from "../extension/feature-frame.ts";
 import { freezeFeatureState } from "../extension/feature-module.ts";
 import type {
-  AnyFeatureModule,
+  FeatureBeforePlayerHitContext,
   FeatureDefeatedEnemy,
+  FeatureGameEvent,
   FeatureStageBase,
-  FeatureTickContext,
-  FeatureTickSlot,
   LoadedFeature,
 } from "../extension/feature-module.ts";
 import { okResult } from "../result.ts";
 import type { CoreError, CoreResult } from "../result.ts";
+import type { SerializedJsonValue } from "../serialization/types.ts";
 import { deepFreezeClone } from "../shared/immutable.ts";
 import type { WorkingStageState } from "../state/committed-state.ts";
 
 // tick pipeline が有効な optional feature を呼ぶ口（design 7.1 / 20）。feature がなければどれも何もしない。
 
-export const NO_DEFEATED_ENEMIES: readonly FeatureDefeatedEnemy[] = Object.freeze([]);
+type FeaturePhase =
+  | { slot: "spawn"; entities: readonly RuntimeEntityState[] }
+  | { slot: "beforePlayerHit"; queryEnemyBullets: FeatureBeforePlayerHitContext<unknown>["queryEnemyBullets"] }
+  | { slot: "scoring"; entities: readonly RuntimeEntityState[]; defeatedEnemies: readonly FeatureDefeatedEnemy[] };
 
 /**
  * `slot` に system を持つ feature の state を canonical feature order で進める。失敗した feature があれば stage session を fatal にする
@@ -29,29 +32,23 @@ export function advanceFeatureSystems(
   working: WorkingStageState,
   features: readonly LoadedFeature[],
   base: FeatureStageBase,
-  slot: FeatureTickSlot,
-  entities: readonly RuntimeEntityState[],
-  defeatedEnemies: readonly FeatureDefeatedEnemy[],
+  phase: FeaturePhase,
 ): readonly CoreError[] | null {
   let readonlyEntities: readonly ReadonlyEntityState[] | null = null;
   for (const [index, { module, content }] of features.entries()) {
-    const system = module.systems[slot];
-    if (!system) {
+    if (!module.systems[phase.slot]) {
       continue;
     }
     const current = working.featureStates[index];
     if (current?.feature !== module.feature) {
       return [{ code: "stageSession.fatal", message: `Feature state not found: ${module.feature}` }];
     }
-    readonlyEntities ??= Object.freeze(entities.map((entity) => toReadonlyEntityState(entity)));
     const misuse: CoreError[] = [];
-    const tickContext: FeatureTickContext<unknown> = {
+    const shared = {
       ...base,
       content,
       tick: working.expectedTick,
-      entities: readonlyEntities,
-      allocateEntityIds: (count) => allocateEntityIds(working, count),
-      emitEvent: (event) => {
+      emitEvent: (event: FeatureGameEvent) => {
         if (event.tick !== working.expectedTick) {
           misuse.push({ code: "stageSession.fatal", message: `${module.feature} feature emitted an event for tick ${event.tick}` });
           return;
@@ -59,20 +56,31 @@ export function advanceFeatureSystems(
         working.eventLog.push(event);
       },
     };
-    const advanced = slot === "scoring"
-      ? (system as NonNullable<AnyFeatureModule["systems"]["scoring"]>)(current.state, {
-        ...tickContext,
-        defeatedEnemies,
-        addScore: (delta) => {
-          if (!Number.isSafeInteger(delta) || delta < 0 || !Number.isSafeInteger(working.score + delta)) {
-            misuse.push({ code: "stageSession.fatal", message: `${module.feature} feature added an invalid score: ${delta}` });
+    let advanced: CoreResult<SerializedJsonValue>;
+    if (phase.slot === "beforePlayerHit") {
+      advanced = module.systems.beforePlayerHit!(current.state, { ...shared, queryEnemyBullets: phase.queryEnemyBullets });
+    } else {
+      readonlyEntities ??= Object.freeze(phase.entities.map((entity) => toReadonlyEntityState(entity)));
+      const tickContext = {
+        ...shared,
+        entities: readonlyEntities,
+        allocateEntityIds: (count: number) => allocateEntityIds(working, count),
+      };
+      advanced = phase.slot === "spawn"
+        ? module.systems.spawn!(current.state, tickContext)
+        : module.systems.scoring!(current.state, {
+          ...tickContext,
+          defeatedEnemies: phase.defeatedEnemies,
+          addScore: (delta) => {
+            if (!Number.isSafeInteger(delta) || delta < 0 || !Number.isSafeInteger(working.score + delta)) {
+              misuse.push({ code: "stageSession.fatal", message: `${module.feature} feature added an invalid score: ${delta}` });
+              return working.score;
+            }
+            working.score += delta;
             return working.score;
-          }
-          working.score += delta;
-          return working.score;
-        },
-      })
-      : (system as NonNullable<AnyFeatureModule["systems"]["spawn"]>)(current.state, tickContext);
+          },
+        });
+    }
     if (!advanced.ok) {
       return advanced.errors;
     }

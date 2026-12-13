@@ -8,7 +8,7 @@ import {
   MAX_SPAWNS_PER_TICK,
   MAX_STAGE_TIMELINE_STEPS,
 } from "../runtime-budgets.ts";
-import { FEATURE_ENEMY_FIELDS } from "../feature-fields.ts";
+import { FEATURE_ENEMY_FIELDS, FEATURE_PLAYER_FIELDS } from "../feature-fields.ts";
 import { KNOWN_ENABLED_FEATURES } from "../types.ts";
 import type { EnabledFeature, GameDefinition } from "../types.ts";
 import {
@@ -138,7 +138,7 @@ export function validateDefinitionShape(
 
   players.items.forEach(({ record: player, index }) => validateContentItem(
     `content.players[${index}]`, "player", player, errors,
-    () => validatePlayerShape(player, errors),
+    () => validatePlayerShape(player, listedFeatures, errors),
   ));
   stages.items.forEach(({ record: stage, index }) => validateContentItem(
     `content.stages[${index}]`, "stage", stage, errors,
@@ -259,13 +259,14 @@ function validatePlayerShotProjectileShape(value: unknown, errors: CoreError[]):
 }
 
 /** PlayerDefinition の shape validation。 */
-function validatePlayerShape(player: Record<string, unknown>, errors: CoreError[]): void {
+function validatePlayerShape(player: Record<string, unknown>, listedFeatures: ReadonlySet<unknown>, errors: CoreError[]): void {
   validateAllowedKeys(
     "player",
     player,
-    ["id", "version", "asset", "movement", "collision", "life", "shot"],
+    ["id", "version", "asset", "movement", "collision", "life", "shot", ...Object.keys(FEATURE_PLAYER_FIELDS)],
     errors,
   );
+  validateFeatureFields("player", player, FEATURE_PLAYER_FIELDS, listedFeatures, errors);
   validateNonEmptyString("player.id", player.id, errors);
   validatePositiveInteger("player.version", player.version, errors);
   validateNonEmptyString("player.asset", player.asset, errors);

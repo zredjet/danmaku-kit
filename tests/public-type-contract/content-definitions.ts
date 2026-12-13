@@ -42,6 +42,13 @@ const playerShotId: PlayerShotId = "playerShot.basic";
 export const stageId: StageId = "stage.stage_01";
 export const playerId: PlayerId = "player.default";
 const playerDefinition: PlayerDefinition = definition.content.players[0]!;
+const grazePlayer: PlayerDefinition = { ...playerDefinition, graze: { radius: 12, oncePerBullet: true } };
+// @ts-expect-error graze requires a radius.
+const invalidGrazeWithoutRadius: PlayerDefinition = { ...playerDefinition, graze: { oncePerBullet: false } };
+// @ts-expect-error graze requires an explicit oncePerBullet flag.
+const invalidGrazeWithoutFlag: PlayerDefinition = { ...playerDefinition, graze: { radius: 12 } };
+// @ts-expect-error graze is configured on players and has no collection.
+const invalidGrazeCollection: FeatureContentRegistry = { graze: [] };
 const stageAction: StageTimelineAction = {
   type: "spawnEnemy",
   enemy: enemyId,
@@ -456,6 +463,10 @@ void invalidPathSineOffsetAxis;
 void invalidPathSegmentType;
 void invalidPathSegmentDuration;
 void contentRegistry;
+void grazePlayer;
+void invalidGrazeWithoutRadius;
+void invalidGrazeWithoutFlag;
+void invalidGrazeCollection;
 void pickupGameDefinition;
 void invalidEnemyDrop;
 void invalidPickupWithoutVelocity;

@@ -6,10 +6,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createDanmakuCore, type GameDefinition } from "@danmaku-kit/core";
-import { pickupFeature } from "@danmaku-kit/core/features/pickup";
+import type { GameDefinition } from "@danmaku-kit/core";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 
+import { createSampleTitleCore } from "../src/test-support/sample-title-game.ts";
 import {
   GAME_DEFINITION_MODULE_ID,
   createGameDefinitionModule,
@@ -53,7 +53,7 @@ test("builds a module that exports the validated sample title definition and ass
   const definition = JSON.parse(definitionLine.slice("export default ".length, -1)) as GameDefinition;
   assert.deepEqual(definition, expected.definition);
   assert.deepEqual(JSON.parse(manifestLine.slice("export const assetManifest = ".length, -1)), expected.assetManifest);
-  assert.equal(createDanmakuCore({ features: [pickupFeature] }).load(definition).ok, true);
+  assert.equal(createSampleTitleCore().load(definition).ok, true);
 });
 
 test("lists the game definition, the content root and everything under it for build watch mode", async (context) => {

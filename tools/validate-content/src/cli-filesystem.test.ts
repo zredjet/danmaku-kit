@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -91,6 +91,45 @@ test("maps a path segment constraint failure back to the segment scalar", async 
     endColumn: 16,
     schemaPath: "content.paths[0].segments[1].duration",
     sourceId: "path.none",
+  }]);
+});
+
+test("reports a disabled graze field and maps an invalid radius to the player YAML scalar", async (context) => {
+  const fixture = await createTemporaryContent(context, "enemy.scout");
+  const playerPath = path.join(fixture.contentRoot, "players", "default.yaml");
+  await appendFile(playerPath, "graze:\n  radius: 3\n  oncePerBullet: false\n", "utf8");
+  const args = [
+    "--game-definition", fixture.gameDefinitionPath,
+    "--content-root", fixture.contentRoot,
+    "--format", "json",
+  ];
+  const disabled = createIoCapture();
+  assert.equal(await runValidateContentCli(args, disabled.io), 1);
+  assert.deepEqual(JSON.parse(disabled.stdout()).diagnostics, [{
+    kind: "featureGate",
+    code: "feature.disabled",
+    severity: "error",
+    message: "player.graze requires the graze feature in enabledFeatures",
+    sourceId: "player.default",
+    schemaPath: "content.players[0].graze",
+  }]);
+
+  const config = await readFile(fixture.gameDefinitionPath, "utf8");
+  await writeFile(fixture.gameDefinitionPath, config.replace("enabledFeatures: []", "enabledFeatures: [graze]"), "utf8");
+  const enabled = createIoCapture();
+  assert.equal(await runValidateContentCli(args, enabled.io), 1);
+  assert.deepEqual(JSON.parse(enabled.stdout()).diagnostics, [{
+    kind: "schema",
+    code: "definition.invalidShape",
+    severity: "error",
+    message: "player.graze.radius must be a finite number greater than player.collision.radius",
+    path: playerPath,
+    line: 9,
+    column: 11,
+    endLine: 9,
+    endColumn: 12,
+    sourceId: "player.default",
+    schemaPath: "content.players[0].graze.radius",
   }]);
 });
 

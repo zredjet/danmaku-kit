@@ -9,9 +9,10 @@ export type HudBanner = Readonly<{
   tone: "info" | "success" | "danger";
 }>;
 
-/** DOM overlay の HUD に出す内容。score と lives は stage の frame があるときだけ出す。 */
+/** DOM overlay の HUD に出す内容。stage の frame があるときに score と lives を出し、最初のグレイズから累計も並べる。 */
 export type HudView = Readonly<{
   score: number | null;
+  grazeCount: number | null;
   lives: number | null;
   banner: HudBanner | null;
 }>;
@@ -40,12 +41,14 @@ const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze(["stageStartin
 /**
  * lifecycle と最新の `GameFrame` から HUD の内容を決める（design 5.5）。
  *
- * score と lives は `GameFrame.state` を正本にし、event から数え直さない。stage の外（loading、title）では出さない。
+ * score、graze、lives は `GameFrame.state` を正本にし、event から数え直さない。graze が無効か 0 回なら欄を出さない。
  */
 export function buildHudView(lifecycle: GameLifecycleState, frame: GameFrame | null): HudView {
   const inStage = frame !== null && STAGE_STATES.includes(lifecycle);
+  const grazeCount = inStage ? frame.state.features?.grazeCount ?? 0 : 0;
   return Object.freeze({
     score: inStage ? frame.state.score : null,
+    grazeCount: grazeCount > 0 ? grazeCount : null,
     lives: inStage ? frame.state.player.lives : null,
     banner: BANNER_BY_STATE[lifecycle] ?? null,
   });
@@ -63,6 +66,7 @@ export function formatLives(lives: number): string {
 export function buildLoadingHudView(detail: string): HudView {
   return Object.freeze({
     score: null,
+    grazeCount: null,
     lives: null,
     banner: Object.freeze({ ...BANNER_BY_STATE.loading!, detail }),
   });

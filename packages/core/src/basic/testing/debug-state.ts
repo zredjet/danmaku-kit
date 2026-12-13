@@ -83,7 +83,7 @@ function hashHeadlessDebugCheckpoint(checkpoint: HeadlessDebugCheckpoint): Headl
     return createHeadlessDebugStateHashError();
   }
   return okResult(Object.freeze({
-    schemaVersion: "3",
+    schemaVersion: "4",
     kind: "headless",
     tick: checkpoint.hashableState.expectedTick,
     seed: checkpoint.seed,
@@ -149,6 +149,7 @@ export function projectHeadlessDebugStateForStableJson(dump: HeadlessDebugStateD
       entitySpawned: dump.eventCounts.entitySpawned,
       entityDestroyed: dump.eventCounts.entityDestroyed,
       playerHit: dump.eventCounts.playerHit,
+      playerGrazed: dump.eventCounts.playerGrazed,
       playerShotsSpawnedBatch: dump.eventCounts.playerShotsSpawnedBatch,
       enemyBulletsSpawnedBatch: dump.eventCounts.enemyBulletsSpawnedBatch,
       scoreChanged: dump.eventCounts.scoreChanged,

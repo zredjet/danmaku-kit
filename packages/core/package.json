@@ -8,6 +8,7 @@
   },
   "exports": {
     ".": "./src/basic/index.ts",
+    "./features/graze": "./src/features/graze/index.ts",
     "./features/pickup": "./src/features/pickup/index.ts"
   }
 }

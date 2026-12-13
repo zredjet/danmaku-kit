@@ -60,6 +60,13 @@ export type PlayerDefinition = {
   collision: {
     radius: number;
   };
+  /** graze feature を有効にしたときだけ、すべての自機に指定する。 */
+  graze?: {
+    /** 被弾の半径 `collision.radius` より大きいグレイズの半径（px）。 */
+    radius: number;
+    /** 同じ敵弾に対するグレイズを 1 回に限るか。 */
+    oncePerBullet: boolean;
+  };
   life: {
     initialLives: number;
     invincibleTicksAfterHit: number;

@@ -1,4 +1,4 @@
-import type { EnabledFeature, EnemyDefinition, FeatureContentRegistry } from "./types.ts";
+import type { EnabledFeature, EnemyDefinition, FeatureContentRegistry, PlayerDefinition } from "./types.ts";
 
 /**
  * optional feature が持つ content の field（design 20）。
@@ -10,6 +10,11 @@ import type { EnabledFeature, EnemyDefinition, FeatureContentRegistry } from "./
 export const FEATURE_CONTENT_COLLECTIONS = Object.freeze({
   pickups: "pickup",
 } as const satisfies Readonly<Record<keyof FeatureContentRegistry, EnabledFeature>>);
+
+/** `PlayerDefinition` に feature が足す field と、その feature。 */
+export const FEATURE_PLAYER_FIELDS = Object.freeze({
+  graze: "graze",
+} as const satisfies Readonly<Partial<Record<keyof PlayerDefinition, EnabledFeature>>>);
 
 /** `EnemyDefinition` に feature が足す field と、その feature。 */
 export const FEATURE_ENEMY_FIELDS = Object.freeze({

@@ -24,6 +24,7 @@ const CHECKPOINT_TICKS = [599, 1_199, 1_799];
 type Checkpoint = Readonly<{
   tick: number;
   score: number;
+  grazeCount: number;
   lives: number;
   entityCounts: Readonly<Record<string, number>>;
   player: Readonly<{ x: number; y: number }> | null;
@@ -40,11 +41,12 @@ const HARD_RADIAL_COUNT = 24;
 type ReplaySummary = Readonly<{
   seed: string;
   weavePeriodTicks: number;
-  end: Readonly<{ tick: number; status: string; score: number; lives: number }>;
+  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number }>;
   checkpoints: readonly Checkpoint[];
   defeats: readonly Readonly<{ tick: number; enemy: string; score: number }>[];
   /** drone が落とした pickup の数と、回収した pickup の score。 */
   pickups: Readonly<{ dropped: number; collected: number; score: number }>;
+  grazeTicks: readonly number[];
   playerHits: readonly number[];
   firstThreeWay: FanShot | null;
   firstRadial: FanShot | null;
@@ -53,6 +55,7 @@ type ReplaySummary = Readonly<{
 async function runStage01(seed: string): Promise<ReplaySummary> {
   const inputs = expandInputScript(weavingShotScript(WEAVE_PERIOD_TICKS, MAX_TICKS), MAX_TICKS);
   const checkpoints: Checkpoint[] = [];
+  const grazedBullets = new Set<number>();
   let firstThreeWay: FanShot | null = null;
   let firstRadial: FanShot | null = null;
   const { frames, session } = runHeadlessReplay(
@@ -60,6 +63,17 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
     { stageId: "stage.stage_01", difficulty: "normal", seed },
     inputs,
     (frame, current) => {
+      // sample は oncePerBullet。イベントの敵弾を重複なく数え、毎 tick の HUD 用累計と照合する。
+      for (const event of frame.events) {
+        if (event.type === "playerGrazed") {
+          for (const id of event.bulletIds) {
+            assert.ok(!grazedBullets.has(id), `bullet ${id} grazed twice at tick ${frame.tick}`);
+            grazedBullets.add(id);
+          }
+          assert.equal(event.total, grazedBullets.size);
+        }
+      }
+      assert.equal(frame.state.features?.grazeCount, grazedBullets.size);
       if (CHECKPOINT_TICKS.includes(frame.tick)) {
         checkpoints.push(checkpointOf(frame, current));
       }
@@ -73,7 +87,13 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
   return {
     seed,
     weavePeriodTicks: WEAVE_PERIOD_TICKS,
-    end: { tick: last.tick, status: last.state.status, score: last.state.score, lives: last.state.player.lives },
+    end: {
+      tick: last.tick,
+      status: last.state.status,
+      score: last.state.score,
+      grazeCount: grazedBullets.size,
+      lives: last.state.player.lives,
+    },
     checkpoints,
     defeats: events.flatMap((event) => event.type === "scoreChanged" && event.reason === "enemyDefeated"
       ? [{ tick: event.tick, enemy: event.enemyId, score: event.delta }]
@@ -83,6 +103,7 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
       collected: events.filter((event) => event.type === "pickupCollected").length,
       score: events.reduce((total, event) => total + (event.type === "scoreChanged" && event.reason === "pickupCollected" ? event.delta : 0), 0),
     },
+    grazeTicks: events.flatMap((event) => event.type === "playerGrazed" ? [event.tick] : []),
     playerHits: events.flatMap((event) => event.type === "playerHit" ? [event.tick] : []),
     firstThreeWay,
     firstRadial,
@@ -91,9 +112,12 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
 
 function checkpointOf(frame: GameFrame, session: StageSession): Checkpoint {
   const player = frame.state.entities.find((entity) => entity.kind === "player");
+  const grazeCount = frame.state.features?.grazeCount;
+  assert.ok(grazeCount !== undefined);
   return {
     tick: frame.tick,
     score: frame.state.score,
+    grazeCount,
     lives: frame.state.player.lives,
     entityCounts: countGameStateEntities(frame.state),
     player: player ? { x: player.position.x, y: player.position.y } : null,
@@ -124,7 +148,7 @@ function findVolley(frame: GameFrame, session: StageSession, count: number): Fan
   return { tick: frame.tick, count: fan.length, angleDeg };
 }
 
-test("replays sample stage 1 to the golden clear with defeats, score, a 3-way and a radial ring", async () => {
+test("replays sample stage 1 to the golden clear with defeats, grazes, score, a 3-way and a radial ring", async () => {
   const summary = await runStage01(SEED);
   if (UPDATE_GOLDENS) {
     await writeFile(GOLDEN_URL, `${JSON.stringify(summary, null, 2)}\n`);
@@ -134,6 +158,7 @@ test("replays sample stage 1 to the golden clear with defeats, score, a 3-way an
   assert.deepEqual(summary, golden);
   // golden の値に頼らず、milestone の条件（design 21.6 / 23）をこの run で確かめる。
   assert.equal(summary.end.status, "stageCleared");
+  assert.ok(summary.end.grazeCount > 0);
   assert.equal(summary.end.score, summary.defeats.reduce((total, defeat) => total + defeat.score, 0) + summary.pickups.score);
   assert.ok(summary.pickups.collected > 0 && summary.pickups.collected <= summary.pickups.dropped);
   assert.ok(summary.defeats.some((defeat) => defeat.enemy === "enemy.gunship"));

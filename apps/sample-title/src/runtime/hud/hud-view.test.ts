@@ -7,17 +7,30 @@ import { buildHudView, buildLoadingHudView, formatLives } from "./hud-view.ts";
 const frame = createTestFrame(120, { lives: 2, score: 300 });
 
 test("shows score and lives from the frame state only during a stage", () => {
-  assert.deepEqual(buildHudView("playing", frame), { score: 300, lives: 2, banner: null });
+  assert.deepEqual(buildHudView("playing", frame), { score: 300, grazeCount: null, lives: 2, banner: null });
   assert.deepEqual(buildHudView("stageStarting", null), {
     score: null,
+    grazeCount: null,
     lives: null,
     banner: { title: "READY", detail: null, tone: "info" },
   });
   assert.deepEqual(buildHudView("title", frame), {
     score: null,
+    grazeCount: null,
     lives: null,
     banner: { title: "DANMAKU KIT", detail: "Press Enter to start", tone: "info" },
   });
+});
+
+test("shows the first graze onward through pause and stage results, hiding zero and disabled counts", () => {
+  for (const grazeCount of [0, 12]) {
+    const withGraze = { ...frame, state: { ...frame.state, features: { grazeCount } } };
+    assert.equal(buildHudView("title", withGraze).grazeCount, null);
+    for (const state of ["playing", "paused", "stageCleared", "gameOver"] as const) {
+      assert.equal(buildHudView(state, frame).grazeCount, null);
+      assert.equal(buildHudView(state, withGraze).grazeCount, grazeCount === 0 ? null : grazeCount);
+    }
+  }
 });
 
 test("names each waiting state and the stage results", () => {
@@ -38,6 +51,7 @@ test("names each waiting state and the stage results", () => {
 test("shows the loading progress in the loading banner", () => {
   assert.deepEqual(buildLoadingHudView("assets 50%"), {
     score: null,
+    grazeCount: null,
     lives: null,
     banner: { title: "LOADING", detail: "assets 50%", tone: "info" },
   });

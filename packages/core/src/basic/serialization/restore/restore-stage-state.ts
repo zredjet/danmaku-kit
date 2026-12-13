@@ -129,6 +129,8 @@ export function restoreStageState(
     ...featureContext,
     nextEntityId: state.value.nextEntityId,
     entityAllocationTicks: payload.value.entityAllocationTicks,
+    activeEntities: payload.value.activeEntities,
+    maxEnemyBulletSpawns: payload.value.maxEnemyBulletSpawns,
   }));
   if (!featureStates.ok) {
     return featureStates;

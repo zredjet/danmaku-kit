@@ -26,7 +26,7 @@ import { advanceStageTimeline } from "../simulation/stage-timeline-system.ts";
 import { freezeEntitiesInIdOrder } from "../simulation/system-order.ts";
 import { createCommittedStageState } from "../state/committed-state.ts";
 import type { CommittedStageState, WorkingStageState } from "../state/committed-state.ts";
-import { NO_DEFEATED_ENEMIES, advanceFeatureSystems, collectDefeatedEnemies, projectFeatureFrameState } from "./feature-systems.ts";
+import { advanceFeatureSystems, collectDefeatedEnemies, projectFeatureFrameState } from "./feature-systems.ts";
 
 /** tick pipeline が参照する load 済み content と、session の stage / player。 */
 export type StageTickContent = Pick<
@@ -169,14 +169,12 @@ export function runStageTick(
     working.eventLog.push(playerShotSpawn.value.event);
   }
 
-  // system order の spawnBulletsPlayerShots の最後。feature の spawn（pickup の生成など）を canonical feature order で進める。
+  // system order の spawnBulletsPlayerShots の最後。feature の spawn を canonical feature order で進める。
   const featureSpawnErrors = advanceFeatureSystems(
     working,
     content.features,
     content.featureStageBase,
-    "spawn",
-    working.activeEntities,
-    NO_DEFEATED_ENEMIES,
+    { slot: "spawn", entities: working.activeEntities },
   );
   if (featureSpawnErrors) {
     return fatalTickOutcome(featureSpawnErrors);
@@ -198,12 +196,24 @@ export function runStageTick(
   const advancedEntities = advancePlayerShotLifecycle(bulletMovedEntities, {
     spawnedThisTickEntityIds: spawnedPlayerShotEntityIds,
   });
+  // 自機が被弾する直前の hook は、被弾判定と同じ移動後の敵弾 grid を使う。
+  let beforeHitErrors: readonly CoreError[] | null = null;
   const collision = resolveCollisionAndScoring(advancedEntities, {
+    beforePlayerHit: content.features.some(({ module }) => module.systems.beforePlayerHit)
+      ? (queryEnemyBullets) => {
+        beforeHitErrors = advanceFeatureSystems(working, content.features, content.featureStageBase, {
+          slot: "beforePlayerHit", queryEnemyBullets,
+        });
+      }
+      : undefined,
     collectMetrics: instrumentation.collectDebugMetrics,
     playerInvincibleTicksAfterHit: content.player.life.invincibleTicksAfterHit,
     score: working.score,
     tick: working.expectedTick,
   });
+  if (beforeHitErrors) {
+    return fatalTickOutcome(beforeHitErrors);
+  }
   for (const event of collision.events) {
     working.eventLog.push(event);
   }
@@ -214,9 +224,11 @@ export function runStageTick(
     working,
     content.features,
     content.featureStageBase,
-    "scoring",
-    resolvedEntities,
-    content.features.length > 0 ? collectDefeatedEnemies(collision.events, advancedEntities) : NO_DEFEATED_ENEMIES,
+    {
+      slot: "scoring",
+      entities: resolvedEntities,
+      defeatedEnemies: content.features.length > 0 ? collectDefeatedEnemies(collision.events, advancedEntities) : [],
+    },
   );
   if (featureScoringErrors) {
     return fatalTickOutcome(featureScoringErrors);

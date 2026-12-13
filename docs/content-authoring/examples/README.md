@@ -8,9 +8,9 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 
 | file | 内容 |
 | --- | --- |
-| `game-definition.yaml` | schema の version、有効な optional feature（`pickup`）、既定の自機、content の version |
+| `game-definition.yaml` | schema の version、有効な optional feature（`graze` と `pickup`）、既定の自機、content の version |
 | `content/assets/manifest.yaml` | asset manifest。content の `asset` が参照する key と、runtime が読む file の path |
-| `content/players/example.yaml` | 自機。移動の速さ、当たり判定、lives と被弾後の無敵、shot |
+| `content/players/example.yaml` | 自機。移動の速さ、被弾とグレイズの判定、lives と被弾後の無敵、shot |
 | `content/player-shots/example.yaml` | 自機の shot。発射の間隔、速度、寿命、damage |
 | `content/bullets/example.yaml` | 敵弾。当たり判定と sprite（向きと速さは pattern が決める） |
 | `content/enemies/example.yaml` | 敵。hp、score、撃破で落とす pickup（`drops`） |
@@ -19,6 +19,10 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 | `content/patterns/example_ring.yaml` | 敵の pattern。`repeat`、`radial`、`stream`、stage の difficulty で分ける `if` |
 | `content/pickups/example.yaml` | pickup（pickup feature）。回収の半径、吸い寄せの半径、score |
 | `content/stages/example.yaml` | stage。difficulty と、tick ごとに敵を出す timeline |
+
+`graze` を有効にする場合は、すべての自機に `graze.radius` と `graze.oncePerBullet` を指定する。`graze` 用の directory は作らない。無効にする場合は `enabledFeatures` の `graze` と、自機の `graze` を一緒に外す。
+
+自機と敵弾の中心間の距離が、被弾する距離より大きく、`graze.radius` と敵弾の半径の合計以内ならグレイズになる。被弾後の無敵中はグレイズを数えない。
 
 例にない形:
 

@@ -5,6 +5,7 @@ import {
   BACKGROUND_RGB,
   playerCenterRgb,
   readDump,
+  readReplay,
   startStage,
   toViewportPoint,
   waitForLifecycle,
@@ -31,6 +32,7 @@ test("boots to the title with the assets loaded and the debug overlay hidden", a
     playerPosition: null,
   });
   await expect(page.locator(".hud-banner-title")).toHaveText("DANMAKU KIT");
+  await expect(page.locator(".hud-graze")).toBeHidden();
   await expect(page.locator(".hud-debug")).toHaveText("");
 });
 
@@ -72,6 +74,24 @@ test("updates the HUD score when the player shoots down a drone", async ({ page 
   await expect(page.locator(".hud-score")).not.toHaveText("SCORE 0000000");
   await page.keyboard.up("KeyZ");
   expect(await page.locator(".hud-score").textContent()).toMatch(/^SCORE \d{7}$/);
+});
+
+test("shows grazes from the first one through pause without adding to the score", async ({ page }) => {
+  await startStage(page, "smoke-graze");
+  const graze = page.locator(".hud-graze");
+  await expect(page.locator(".hud-lives")).toHaveText("LIVES ▲▲▲");
+  await expect(graze).toBeHidden();
+
+  // 自機を動かさずに待つと、wave 1 の狙い弾が被弾判定より先にグレイズ判定に触れる。
+  await expect(graze).toHaveText("GRAZE 1");
+  await expect(graze).toBeVisible();
+  await expect(page.locator(".hud-score")).toHaveText("SCORE 0000000");
+  await page.keyboard.press("KeyP");
+  await waitForLifecycle(page, "paused");
+  await expect(graze).toBeVisible();
+  await expect(graze).toHaveText("GRAZE 1");
+  const replay = await readReplay(page);
+  expect(replay.state.state.enabledFeatureStates.find((entry) => entry.feature === "graze")?.payload).toMatchObject({ count: 1 });
 });
 
 test("toggles the debug overlay and its colliders with the backquote and F3 keys", async ({ page }) => {

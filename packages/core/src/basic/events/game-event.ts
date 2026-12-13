@@ -80,6 +80,13 @@ export type GameEvent =
   }>
   | EntityDestroyedEvent
   | Readonly<{
+    /** 被弾判定の直前に、かすめた敵弾を id 昇順でまとめて通知する。 */
+    type: "playerGrazed";
+    tick: number;
+    bulletIds: readonly [EntityId, ...EntityId[]];
+    total: number;
+  }>
+  | Readonly<{
     type: "playerHit";
     tick: number;
     playerId: PlayerId;

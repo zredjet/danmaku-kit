@@ -74,6 +74,7 @@ test("serializes immutable headless debug checkpoints without advancing the sess
     entitySpawned: 0,
     entityDestroyed: 0,
     playerHit: 0,
+    playerGrazed: 0,
     playerShotsSpawnedBatch: 0,
     enemyBulletsSpawnedBatch: 0,
     scoreChanged: 0,
@@ -147,6 +148,7 @@ test("marks tick metrics unavailable after restoring a tick zero snapshot", () =
     entitySpawned: 0,
     entityDestroyed: 0,
     playerHit: 0,
+    playerGrazed: 0,
     playerShotsSpawnedBatch: 0,
     enemyBulletsSpawnedBatch: 0,
     scoreChanged: 0,
@@ -165,6 +167,7 @@ test("marks tick metrics unavailable after restoring a tick zero snapshot", () =
     entitySpawned: 0,
     entityDestroyed: 0,
     playerHit: 0,
+    playerGrazed: 0,
     playerShotsSpawnedBatch: 0,
     enemyBulletsSpawnedBatch: 0,
     scoreChanged: 0,
@@ -250,6 +253,7 @@ test("records collision candidates only after a successful core tick commit", ()
     entitySpawned: 0,
     entityDestroyed: 0,
     playerHit: 0,
+    playerGrazed: 0,
     playerShotsSpawnedBatch: 0,
     enemyBulletsSpawnedBatch: 0,
     scoreChanged: 0,
@@ -407,6 +411,7 @@ test("formats portable debug artifact paths and stable JSON", () => {
       enemyBulletsSpawnedBatch: dump.eventCounts.enemyBulletsSpawnedBatch,
       playerShotsSpawnedBatch: dump.eventCounts.playerShotsSpawnedBatch,
       playerHit: dump.eventCounts.playerHit,
+      playerGrazed: dump.eventCounts.playerGrazed,
       entityDestroyed: dump.eventCounts.entityDestroyed,
       entitySpawned: dump.eventCounts.entitySpawned,
       tickAdvanced: dump.eventCounts.tickAdvanced,
@@ -429,7 +434,7 @@ test("formats portable debug artifact paths and stable JSON", () => {
   assert.equal(json.endsWith("\n"), true);
   assert.deepEqual(JSON.parse(json), dump);
   assert.equal(formatHeadlessDebugStateJsonForTest(reorderedDump), json);
-  assert.match(json, /^\{\n  "schemaVersion": "3",\n  "kind": "headless",/);
+  assert.match(json, /^\{\n  "schemaVersion": "4",\n  "kind": "headless",/);
 });
 
 /** CoreResultをtestで扱いやすい成功値へ絞り、失敗時はdiagnosticを表示する。 */
@@ -443,7 +448,7 @@ function assertDebugDumpOk(result: HeadlessDebugStateResult): HeadlessDebugState
 /** artifact helper単体test用の最小headless dumpを作る。 */
 function createSampleDump(): HeadlessDebugStateDump {
   return {
-    schemaVersion: "3",
+    schemaVersion: "4",
     kind: "headless",
     tick: 12,
     seed: null,
@@ -457,6 +462,7 @@ function createSampleDump(): HeadlessDebugStateDump {
       entitySpawned: 2,
       entityDestroyed: 3,
       playerHit: 0,
+      playerGrazed: 0,
       playerShotsSpawnedBatch: 1,
       enemyBulletsSpawnedBatch: 2,
       scoreChanged: 3,

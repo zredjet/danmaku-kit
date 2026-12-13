@@ -46,8 +46,8 @@ test("rejects feature modules with an unknown feature, an invalid state version 
   assert.throws(define({ stateVersion: 0 }), /stateVersion must be a positive safe integer: rank/);
   assert.throws(define({ stateVersion: 1.5 }), /stateVersion must be a positive safe integer: rank/);
   assert.throws(define({ restoreState: undefined }), /restoreState must be a function: rank/);
-  assert.throws(define({ systems: { cleanup: () => null } }), /systems must be functions keyed by spawn or scoring: rank/);
-  assert.throws(define({ systems: { spawn: "count" } }), /systems must be functions keyed by spawn or scoring: rank/);
+  assert.throws(define({ systems: { cleanup: () => null } }), /systems must be functions keyed by spawn or beforePlayerHit or scoring: rank/);
+  assert.throws(define({ systems: { spawn: "count" } }), /systems must be functions keyed by spawn or beforePlayerHit or scoring: rank/);
 });
 
 test("freezes JSON-compatible feature states and rejects other values", () => {

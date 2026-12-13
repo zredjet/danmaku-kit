@@ -1,4 +1,5 @@
 import { createDanmakuCore } from "@danmaku-kit/core";
+import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import gameDefinition, { assetManifest } from "virtual:sample-title/game-definition";
 
@@ -33,8 +34,8 @@ const hud = new HudOverlay(stageRoot);
 const viewport = fitStageToViewport({ container: parent, stageRoot });
 const initialLayout = viewport.layout();
 
-// sample content は pickup feature を使う（`config/game-definition.yaml` の `enabledFeatures`）。
-const core = createDanmakuCore({ features: [pickupFeature] });
+// sample content が使う feature を登録する（`config/game-definition.yaml` の `enabledFeatures`）。
+const core = createDanmakuCore({ features: [grazeFeature, pickupFeature] });
 const loaded = core.load(gameDefinition);
 if (!loaded.ok) {
   // content plugin が同じ Core で検証済みのため、ここで失敗するのは Core と content の組み合わせ自体の不整合だけになる。

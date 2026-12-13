@@ -19,6 +19,7 @@ import {
   type PlayerShotDefinition,
   type StageDefinition,
 } from "@danmaku-kit/core";
+import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import { formatValidateContentHuman, loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 
@@ -47,7 +48,16 @@ const COLLECTIONS = {
 } as const satisfies ShownKeys<ContentRegistry>;
 const FEATURE_COLLECTIONS = { pickups: true } as const satisfies ShownKeys<FeatureContentRegistry>;
 const DEFINITION_KEYS = {
-  players: { id: true, version: true, asset: true, movement: true, collision: true, life: true, shot: true } satisfies ShownKeys<PlayerDefinition>,
+  players: {
+    id: true,
+    version: true,
+    asset: true,
+    movement: true,
+    collision: true,
+    graze: true,
+    life: true,
+    shot: true,
+  } satisfies ShownKeys<PlayerDefinition>,
   stages: { id: true, version: true, difficulties: true, timeline: true } satisfies ShownKeys<StageDefinition>,
   enemies: { id: true, version: true, asset: true, collision: true, hp: true, score: true, drops: true } satisfies ShownKeys<EnemyDefinition>,
   bullets: { id: true, version: true, asset: true, collision: true } satisfies ShownKeys<BulletDefinition>,
@@ -142,7 +152,7 @@ test("shows every content collection and every field of the definitions", async 
 
   assert.deepEqual(unshownKeys(COLLECTIONS, [content]), []);
   assert.deepEqual(unshownKeys(FEATURE_COLLECTIONS, [features]), []);
-  assert.deepEqual(definition.enabledFeatures, ["pickup"]);
+  assert.deepEqual(definition.enabledFeatures, ["graze", "pickup"]);
   assert.ok(Object.keys(assetManifest.assets).length > 0);
   const collections: Readonly<Record<keyof typeof DEFINITION_KEYS, readonly object[]>> = {
     ...content,
@@ -180,7 +190,7 @@ test("clears every stage of every difficulty without input when the player survi
       players: definition.content.players.map((player) => ({ ...player, life: { ...player.life, initialLives: CLEAR_TICK_LIMIT } })),
     },
   };
-  const loaded = createDanmakuCore({ features: [pickupFeature] }).load(survivor);
+  const loaded = createDanmakuCore({ features: [grazeFeature, pickupFeature] }).load(survivor);
   assert.ok(loaded.ok, JSON.stringify(loaded.ok ? null : loaded.errors));
 
   for (const stage of definition.content.stages) {

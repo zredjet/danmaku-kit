@@ -5,12 +5,14 @@
     "tick": 2216,
     "status": "stageCleared",
     "score": 3920,
+    "grazeCount": 3,
     "lives": 2
   },
   "checkpoints": [
     {
       "tick": 599,
       "score": 650,
+      "grazeCount": 0,
       "lives": 3,
       "entityCounts": {
         "player": 1,
@@ -23,11 +25,12 @@
         "x": 352,
         "y": 400
       },
-      "stateDigest": "937e31162087fabe"
+      "stateDigest": "79a5f68cf2e6b8b0"
     },
     {
       "tick": 1199,
       "score": 1230,
+      "grazeCount": 1,
       "lives": 3,
       "entityCounts": {
         "player": 1,
@@ -40,11 +43,12 @@
         "x": 192,
         "y": 400
       },
-      "stateDigest": "7ab114bd1320e14c"
+      "stateDigest": "7c075e7d67a1ef90"
     },
     {
       "tick": 1799,
       "score": 1720,
+      "grazeCount": 1,
       "lives": 3,
       "entityCounts": {
         "player": 1,
@@ -57,11 +61,12 @@
         "x": 32,
         "y": 400
       },
-      "stateDigest": "f5002f48f89573a6"
+      "stateDigest": "00e26f1a67a7202f"
     },
     {
       "tick": 2216,
       "score": 3920,
+      "grazeCount": 3,
       "lives": 2,
       "entityCounts": {
         "player": 1,
@@ -74,7 +79,7 @@
         "x": 284,
         "y": 400
       },
-      "stateDigest": "698467eda079f943"
+      "stateDigest": "9aa9051315d16b92"
     }
   ],
   "defeats": [
@@ -214,6 +219,11 @@
     "collected": 32,
     "score": 320
   },
+  "grazeTicks": [
+    873,
+    1891,
+    2127
+  ],
   "playerHits": [
     1894
   ],

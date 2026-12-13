@@ -13,7 +13,15 @@ import { playerId, stageId } from "./content-definitions.ts";
 
 // Phase 2B-6: pickup feature が有効な content の frame は `state.features.pickups` を持つ。
 const pickupState: ReadonlyPickupState = { id: 4, definitionId: "pickup.score_small", position: { x: 182, y: 380 }, attracted: false };
-const featureFrame: ReadonlyFeatureFrameState = { pickups: [pickupState] };
+const featureFrame: ReadonlyFeatureFrameState = { pickups: [pickupState], grazeCount: 2 };
+const grazedEvent: GameEvent = { type: "playerGrazed", tick: 7, bulletIds: [4, 5], total: 2 };
+// @ts-expect-error graze events always contain at least one bullet.
+const emptyGraze: GameEvent = { ...grazedEvent, bulletIds: [] };
+// @ts-expect-error graze bullet ids are immutable.
+grazedEvent.bulletIds[0] = 7;
+// @ts-expect-error cumulative graze counts are immutable.
+featureFrame.grazeCount = 10;
+void emptyGraze;
 // @ts-expect-error frame pickups reference pickup ids.
 const invalidPickupState: ReadonlyPickupState = { ...pickupState, definitionId: "enemy.scout" };
 const pickupCollectedEvent: GameEvent = { type: "pickupCollected", tick: 7, entityId: 5, definitionId: "pickup.score_small" };
@@ -310,6 +318,8 @@ function assertEventExhaustive(value: GameEvent): number {
       return value.entityId;
     case "playerHit":
       return value.livesRemaining;
+    case "playerGrazed":
+      return value.total;
     case "playerShotsSpawnedBatch":
       return value.shots.length;
     case "enemyBulletsSpawnedBatch":

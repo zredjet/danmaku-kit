@@ -1,7 +1,7 @@
 import { formatLives, type HudPort, type HudView } from "../runtime/hud/hud-view.ts";
 
 /**
- * canvas の上に重ねる DOM overlay の HUD（design 5.5）。score、lives、状態の見出し、debug HUD、error を出す。
+ * canvas の上に重ねる DOM overlay の HUD（design 5.5）。score、graze、lives、状態の見出し、debug HUD、error を出す。
  *
  * Phaser の scene からは `HudPort` として呼ばれ、同じ内容の再描画では DOM を触らない。pointer event は canvas へ通す。
  */
@@ -9,6 +9,7 @@ export class HudOverlay implements HudPort {
   /** overlay の root。canvas と同じ transform root に置く。 */
   readonly element: HTMLElement;
   readonly #score: HTMLElement;
+  readonly #graze: HTMLElement;
   readonly #lives: HTMLElement;
   readonly #banner: HTMLElement;
   readonly #bannerTitle: HTMLElement;
@@ -23,8 +24,9 @@ export class HudOverlay implements HudPort {
     const root = element("div", "hud");
     const top = element("div", "hud-top");
     this.#score = element("span", "hud-score");
+    this.#graze = element("span", "hud-graze");
     this.#lives = element("span", "hud-lives");
-    top.append(this.#score, this.#lives);
+    top.append(this.#score, this.#graze, this.#lives);
     this.#banner = element("div", "hud-banner");
     this.#bannerTitle = element("div", "hud-banner-title");
     this.#bannerDetail = element("div", "hud-banner-detail");
@@ -37,7 +39,7 @@ export class HudOverlay implements HudPort {
     root.append(top, this.#banner, this.#debug, this.#error, this.#contentError);
     container.append(root);
     this.element = root;
-    this.render({ score: null, lives: null, banner: null });
+    this.render({ score: null, grazeCount: null, lives: null, banner: null });
   }
 
   render(view: HudView): void {
@@ -47,6 +49,8 @@ export class HudOverlay implements HudPort {
     }
     this.#lastView = key;
     this.#score.textContent = view.score === null ? "" : `SCORE ${String(view.score).padStart(7, "0")}`;
+    this.#graze.hidden = view.grazeCount === null;
+    this.#graze.textContent = view.grazeCount === null ? "" : `GRAZE ${view.grazeCount}`;
     this.#lives.textContent = view.lives === null ? "" : formatLives(view.lives);
     this.#banner.hidden = view.banner === null;
     this.#banner.dataset.tone = view.banner?.tone ?? "";

@@ -1,6 +1,6 @@
 import { KNOWN_ENABLED_FEATURES } from "../content/types.ts";
 import type { Difficulty, EnabledFeature, EnemyId, GameDefinition, PlayerDefinition, StageDefinition } from "../content/types.ts";
-import type { ReadonlyEntityState } from "../entities/runtime-entity.ts";
+import type { ReadonlyEntityState, RuntimeEntityState } from "../entities/runtime-entity.ts";
 import type { GameEvent } from "../events/game-event.ts";
 import type { CoreResult } from "../result.ts";
 import type { SerializedJsonValue } from "../serialization/types.ts";
@@ -10,10 +10,10 @@ import { deepFreezeClone, deepFreezePlainData } from "../shared/immutable.ts";
 /**
  * tick の中で feature の system を実行する位置（design 7.1）。
  *
- * `spawn` は spawn bullets / player shots の後で update movement の前、`scoring` は collision resolution と basic の scoring の後で
- * cleanup destroyed entities の前。同じ位置の system は canonical feature order で実行する。
+ * `spawn` は移動前、`beforePlayerHit` は移動と寿命の処理後、無敵でない自機の被弾判定直前、
+ * `scoring` は basic の scoring の後で cleanup の前。同じ位置の system は canonical feature order で実行する。
  */
-export const FEATURE_TICK_SLOTS = Object.freeze(["spawn", "scoring"] as const);
+export const FEATURE_TICK_SLOTS = Object.freeze(["spawn", "beforePlayerHit", "scoring"] as const);
 export type FeatureTickSlot = (typeof FEATURE_TICK_SLOTS)[number];
 
 /** stage の文脈（base）。Core は feature ごとに、その feature が load 時に作った `content` を足して hook に渡す。 */
@@ -40,8 +40,15 @@ export type FeatureDefeatedEnemy = Readonly<{
  */
 export type FeatureGameEvent = Extract<
   GameEvent,
-  { type: "pickupsSpawnedBatch" | "pickupCollected" } | { type: "scoreChanged"; reason: "pickupCollected" }
+  { type: "playerGrazed" | "pickupsSpawnedBatch" | "pickupCollected" } | { type: "scoreChanged"; reason: "pickupCollected" }
 >;
+
+/** 自機の被弾判定と同じ grid から得る候補。判定半径を広げて問い合わせ、距離で絞り込む。 */
+export type FeatureBeforePlayerHitContext<Content> = FeatureStageContext<Content> & Readonly<{
+  tick: number;
+  queryEnemyBullets(radius: number): readonly Readonly<{ id: number; collisionRadius: number; distanceSquared: number }>[];
+  emitEvent(event: FeatureGameEvent): void;
+}>;
 
 /**
  * feature の system に渡す 1 tick の文脈（`spawn` と `scoring` の共通部分）。
@@ -76,6 +83,9 @@ export type FeatureRestoreContext<Content> = FeatureStageContext<Content> & Read
   expectedTick: number;
   nextEntityId: number;
   entityAllocationTicks: ReadonlyMap<number, number>;
+  /** 検証済みの basic entity と、処理済みの timeline から撃てる敵弾数の上限。 */
+  activeEntities: readonly RuntimeEntityState[];
+  maxEnemyBulletSpawns: number;
 }>;
 
 /** restore の allocation envelope を見積もるときの文脈。 */
@@ -90,6 +100,7 @@ export type FeatureSystem<State, Context> = (state: State, context: Context) => 
 /** tick の位置ごとの system。 */
 export type FeatureSystems<State, Content> = Readonly<{
   spawn?: FeatureSystem<State, FeatureTickContext<Content>>;
+  beforePlayerHit?: FeatureSystem<State, FeatureBeforePlayerHitContext<Content>>;
   scoring?: FeatureSystem<State, FeatureScoringContext<Content>>;
 }>;
 

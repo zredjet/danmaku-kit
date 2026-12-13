@@ -8,6 +8,11 @@ movement:
   focusSpeed: 1.8
 collision:
   radius: 3
+# graze を有効にしたときは全自機に指定する。radius は collision.radius より大きくする（px）。
+graze:
+  radius: 12
+  # true なら同じ敵弾でのグレイズは 1 回まで。false なら条件を満たす tick ごとに数える。
+  oncePerBullet: true
 life:
   initialLives: 3
   # 被弾してから次に被弾するまでの無敵の tick。

@@ -13,6 +13,8 @@ sample title（`apps/sample-title/`）の stage 1 の仕様。基盤の機能を
 ## 自機
 
 - `player.default`: 速さ 4 px/tick、低速 1.8 px/tick、当たり判定の半径 3、lives 3、被弾後の無敵 120 tick。
+- `graze` の半径は 12 px。敵弾が当たり判定の外でこの範囲に触れると 1 回と数え、同じ敵弾は再び数えない（`oncePerBullet: true`）。被弾後の無敵時間中は数えない。グレイズによる得点はない。
+- HUD の `GRAZE` は 0 回の間は非表示。最初のグレイズから累計を表示し、一時停止中とステージクリア・ゲームオーバーの画面にも残す。
 - `playerShot.basic`: 3 tick ごとに 1 発、上へ 8 px/tick、寿命 60 tick、当たり判定の半径 5、damage 5。
 
 ## 敵
@@ -55,7 +57,7 @@ sample title（`apps/sample-title/`）の stage 1 の仕様。基盤の機能を
 
 timeline の spawn を出し終え、敵と pickup が playfield からいなくなると stage clear になる。どの path も敵を画面の外（cleanup の余白の外）まで運ぶので、倒し損ねた敵が退場しても clear できる（撃たない敵と撃たない自機でも tick 2519 に clear する）。lives がなくなれば game over。
 
-golden の入力では、26 体すべてを倒し、drone が落とした pickup 36 個のうち 32 個を回収し（10 点ずつ）、wave 6 で 1 回被弾して、tick 2216 に score 3920、lives 2 で clear する。
+golden の入力では、26 体すべてを倒し、drone が落とした pickup 36 個のうち 32 個を回収する（10 点ずつ）。グレイズは tick 873、1891、2127 の計 3 回。wave 6 では tick 1891 にかすめた弾に tick 1894 で被弾する。tick 2216 に score 3920、lives 2 で clear する。
 
 ## 機械で読める仕様
 
@@ -63,7 +65,7 @@ golden の入力では、26 体すべてを倒し、drone が落とした pickup
 {
   "stage": "stage.stage_01",
   "difficulties": ["normal", "hard"],
-  "player": {"id": "player.default", "movement": {"speed": 4, "focusSpeed": 1.8}, "collision": {"radius": 3}, "life": {"initialLives": 3, "invincibleTicksAfterHit": 120}, "shot": "playerShot.basic"},
+  "player": {"id": "player.default", "movement": {"speed": 4, "focusSpeed": 1.8}, "collision": {"radius": 3}, "graze": {"radius": 12, "oncePerBullet": true}, "life": {"initialLives": 3, "invincibleTicksAfterHit": 120}, "shot": "playerShot.basic"},
   "playerShot": {"id": "playerShot.basic", "collision": {"radius": 5}, "damage": 5, "fire": {"intervalTicks": 3}, "projectile": {"velocity": {"x": 0, "y": -8}, "lifetimeTicks": 60}},
   "bullets": {"bullet.blue_large": {"radius": 6}, "bullet.red_small": {"radius": 4}},
   "enemies": {
@@ -117,7 +119,7 @@ golden の入力では、26 体すべてを倒し、drone が落とした pickup
      "patterns": ["pattern.gunship_barrage", "pattern.scout_three_way"]}
   ],
   "idleClearTick": 2519,
-  "golden": {"seed": "stage-01-golden", "weavePeriodTicks": 80, "clearTick": 2216, "score": 3920, "lives": 2, "defeats": {"enemy.drone": 18, "enemy.gunship": 1, "enemy.scout": 7}, "pickups": {"dropped": 36, "collected": 32, "score": 320}, "playerHits": [1894], "firstThreeWayTick": 660, "firstRadialTick": 1770}
+  "golden": {"seed": "stage-01-golden", "weavePeriodTicks": 80, "clearTick": 2216, "score": 3920, "grazeCount": 3, "lives": 2, "defeats": {"enemy.drone": 18, "enemy.gunship": 1, "enemy.scout": 7}, "pickups": {"dropped": 36, "collected": 32, "score": 320}, "grazeTicks": [873, 1891, 2127], "playerHits": [1894], "firstThreeWayTick": 660, "firstRadialTick": 1770}
 }
 
 ```
@@ -126,4 +128,4 @@ golden の入力では、26 体すべてを倒し、drone が落とした pickup
 - `patterns`: 各 pattern の `steps` そのもの。
 - `waves`: timeline の spawn は、どれか 1 つの wave の `ticks`（両端を含み、最初と最後の spawn の tick）に入る。`spawns` は wave の敵の数、`paths` と `patterns` は wave の spawn が使う path と pattern。
 - `idleClearTick`: どの敵も撃たず（pattern を撃たないものに差し替え）、自機も何もしない run が、撃破 0 のまま stage clear になる tick。すべての path が敵を画面の外まで運ぶことを表す。
-- `golden`: `stage-01-replay.golden.json` の主要な値（clear の tick、score、lives、倒した敵の数、pickup、被弾の tick、最初の 3-way と radial の tick）。
+- `golden`: `stage-01-replay.golden.json` の主要な値（clear の tick、score、grazeCount、lives、倒した敵の数、pickup、被弾の tick、最初の 3-way と radial の tick）。

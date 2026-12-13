@@ -4,6 +4,7 @@ import {
   type CoreWarning,
   type GameDefinition,
 } from "@danmaku-kit/core";
+import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 
 import type { ContentSourceIndex } from "./content-source-index.ts";
@@ -35,7 +36,8 @@ export function validateContentDefinition(
   sourceIndex: ContentSourceIndex,
 ): readonly ValidationContentDiagnostic[] {
   // validate-content は Core の持つ optional feature をすべて登録し、`enabledFeatures` で有効にした feature の content を検証する。
-  const result = createDanmakuCore({ coreVersion: "validate-content", features: [pickupFeature] }).load(definition as GameDefinition);
+  const result = createDanmakuCore({ coreVersion: "validate-content", features: [grazeFeature, pickupFeature] })
+    .load(definition as GameDefinition);
   if (!result.ok) {
     return Object.freeze(result.errors.map((error) => mapCoreError(error, sourceIndex)));
   }

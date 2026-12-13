@@ -6,6 +6,9 @@ movement:
   focusSpeed: 1.8
 collision:
   radius: 3
+graze:
+  radius: 12
+  oncePerBullet: true
 life:
   initialLives: 3
   invincibleTicksAfterHit: 120

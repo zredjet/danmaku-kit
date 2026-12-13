@@ -1,5 +1,5 @@
 import { freezeFeatureState } from "../../extension/feature-module.ts";
-import type { FeatureStageBase, LoadedFeature } from "../../extension/feature-module.ts";
+import type { FeatureRestoreContext, FeatureStageBase, LoadedFeature } from "../../extension/feature-module.ts";
 import { coreError, okResult } from "../../result.ts";
 import type { CoreResult } from "../../result.ts";
 import type { CommittedFeatureState } from "../../state/committed-state.ts";
@@ -15,7 +15,7 @@ import type { SerializedEnabledFeatureState } from "../types.ts";
 export function restoreFeatureStates(
   states: readonly SerializedEnabledFeatureState[],
   features: readonly LoadedFeature[],
-  context: FeatureStageBase & Readonly<{ expectedTick: number; nextEntityId: number; entityAllocationTicks: ReadonlyMap<number, number> }>,
+  context: Omit<FeatureRestoreContext<unknown>, "content">,
 ): CoreResult<readonly CommittedFeatureState[]> {
   if (states.length !== features.length || states.some((state, index) => state.feature !== features[index]!.module.feature)) {
     return coreError(

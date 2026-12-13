@@ -19,7 +19,7 @@ const SILENT_PATTERN_ID: PatternId = "pattern.spec_silent";
 type Spec = Readonly<{
   stage: string;
   difficulties: readonly Difficulty[];
-  player: Readonly<{ id: string; movement: unknown; collision: unknown; life: unknown; shot: string }>;
+  player: Readonly<{ id: string; movement: unknown; collision: unknown; graze: unknown; life: unknown; shot: string }>;
   playerShot: Readonly<{ id: string; collision: unknown; damage: number; fire: unknown; projectile: unknown }>;
   bullets: Readonly<Record<string, Readonly<{ radius: number }>>>;
   enemies: Readonly<Record<string, Readonly<{ hp: number; score: number; radius: number; drops: Readonly<Record<string, number>> }>>>;
@@ -39,9 +39,10 @@ type Spec = Readonly<{
 type Golden = Readonly<{
   seed: string;
   weavePeriodTicks: number;
-  end: Readonly<{ tick: number; status: string; score: number; lives: number }>;
+  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number }>;
   defeats: readonly Readonly<{ enemy: string }>[];
   pickups: Readonly<{ dropped: number; collected: number; score: number }>;
+  grazeTicks: readonly number[];
   playerHits: readonly number[];
   firstThreeWay: Readonly<{ tick: number }> | null;
   firstRadial: Readonly<{ tick: number }> | null;
@@ -128,7 +129,14 @@ test("matches the player, shot, bullets, enemies, pickups and patterns of the sp
 
   const player = byId(content.players, definition.defaultPlayerId);
   assert.deepEqual(
-    { id: player.id, movement: player.movement, collision: player.collision, life: player.life, shot: player.shot.definition },
+    {
+      id: player.id,
+      movement: player.movement,
+      collision: player.collision,
+      graze: player.graze,
+      life: player.life,
+      shot: player.shot.definition,
+    },
     spec.player,
   );
   const shot = byId(content.playerShots, player.shot.definition);
@@ -201,9 +209,11 @@ test("matches the golden values of the spec with the stage 1 replay golden", asy
       weavePeriodTicks: golden.weavePeriodTicks,
       clearTick: golden.end.status === "stageCleared" ? golden.end.tick : null,
       score: golden.end.score,
+      grazeCount: golden.end.grazeCount,
       lives: golden.end.lives,
       defeats: countBy(golden.defeats.map((defeat) => defeat.enemy)),
       pickups: golden.pickups,
+      grazeTicks: golden.grazeTicks,
       playerHits: golden.playerHits,
       firstThreeWayTick: golden.firstThreeWay?.tick,
       firstRadialTick: golden.firstRadial?.tick,

@@ -144,7 +144,7 @@ export function validateRestoreAllocationEnvelope(
   state: RestoreTopLevelState,
   spawnBudget: RestoreSpawnBudget,
   featureAllocations: number,
-): CoreResult<null> {
+): CoreResult<{ maxEnemyBulletSpawns: number }> {
   const maxPlayerShotAllocations = state.expectedTick;
   const maxPatternBulletAllocations = spawnBudget.patternFireSources.reduce(
     (total, source) => total + countRestorePatternBullets(source),
@@ -160,7 +160,13 @@ export function validateRestoreAllocationEnvelope(
     return coreError("state.invalidShape", "nextEntityId exceeds the deterministic allocation envelope");
   }
 
-  return okResult(null);
+  // 生成済みの id から自機と timeline の敵を引いた残りも、撃ち得た弾の上限になる。
+  return okResult({
+    maxEnemyBulletSpawns: Math.min(
+      spawnBudget.enemyBulletCandidates.length + maxPatternBulletAllocations,
+      state.nextEntityId - 2 - spawnBudget.enemySpawnCandidates.length,
+    ),
+  });
 }
 
 /**

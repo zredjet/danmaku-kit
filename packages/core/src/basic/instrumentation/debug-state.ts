@@ -22,7 +22,7 @@ export type HeadlessDebugEventCounts = Readonly<Record<GameEvent["type"], number
  * `collisionCandidates` と `eventCounts` を `null` にする。
  */
 export type HeadlessDebugStateDump = Readonly<{
-  schemaVersion: "3";
+  schemaVersion: "4";
   kind: "headless";
   tick: number;
   seed: string | null;
@@ -136,6 +136,7 @@ function countHeadlessDebugEvents(
     entitySpawned: 0,
     entityDestroyed: 0,
     playerHit: 0,
+    playerGrazed: 0,
     playerShotsSpawnedBatch: 0,
     enemyBulletsSpawnedBatch: 0,
     scoreChanged: 0,

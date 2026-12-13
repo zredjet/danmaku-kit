@@ -237,7 +237,9 @@ test("rejects disabled feature fields", () => {
   });
 
   assert.equal(loaded.ok, false);
-  assert.equal(!loaded.ok && loaded.errors[0]?.code, "definition.unknownField");
+  assert.deepEqual(!loaded.ok && loaded.errors.map((error) => [error.code, error.schemaPath]), [
+    ["feature.disabled", "content.players[0].graze"],
+  ]);
 });
 
 test("rejects duplicate ids and missing assets", () => {

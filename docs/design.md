@@ -438,7 +438,15 @@ tick 0 の `stageStarted` は system order 外の pending lifecycle event とし
 
 `cleanup destroyed entities` の後に stage の終了を判定する（Phase 2A-6、`simulation/stage-status.ts`）。自機の残機が 0 なら `gameOver`、timeline をすべて処理して active な enemy がいなければ `stageCleared` とし、同じ tick に両方が成り立てば `gameOver` を優先する。敵弾が残っていても `stageCleared` にし、timeline が空の stage は tick 0 の終わりに `stageCleared` になる。判定結果は `GameFrame.state.status` と committed state の `stageStatus` に入り、終わった tick の frame が stage の最後の frame になる。
 
-Rank feature が有効な場合だけ step 12 に rank update、Phase 2B の Pickup feature が有効な場合だけ step 12 に pickup の生成（その tick に撃破した enemy の drops）、回収と pickup score を追加する（Phase 2B-6。撃破と同じ tick に出すため、step 6 ではなく scoring で生成する）。feature 追加分も登録順と entity id 昇順で安定化し、Core minimum の system order を暗黙に変更しない。feature の system は step 6 の後（`spawn`）と step 12（`scoring`、basic の scoring の後で cleanup の前）で canonical feature order に実行し、feature が採番する id は同じ tick の basic の採番の後に来る。timeline を処理し終えて enemy がいなくなっても、feature が entity を残す間（回収されていない pickup）は stageCleared にしない。
+各位置で有効な feature の system を canonical feature order（20）で実行する。
+
+| 位置 | 呼び出し条件と役割 |
+| --- | --- |
+| `spawn` | step 6 の最後。feature の entity は同じ tick の basic の採番後に id を受け取る。 |
+| `beforePlayerHit` | step 11 の自機被弾判定の直前。無敵でない自機について、移動と寿命処理を終えた敵弾の grid を使う。graze が成立すると `playerGrazed` を `playerHit` より前に出す。 |
+| `scoring` | step 12 の basic の得点計算後、cleanup の前。graze は消えた弾の id を外す。pickup はその tick に撃破した敵の drops を生成し、回収と加点を処理する。 |
+
+無敵中も `scoring` は実行する。timeline を処理し終えて enemy がいなくなっても、回収されていない pickup がある間は stageCleared にしない。graze は終了を保留しない。
 
 Bomb が有効な title では、`resolve immediate player defensive actions` で bomb cost、無敵付与、弾消し予約を処理する。同 tick に bomb 入力と player hit が重なった場合、bomb の無敵付与と弾消しを player hit 判定より先に適用する。
 
@@ -545,7 +553,15 @@ shot:
   definition: playerShot.basic
 ```
 
-`life.initialLives` は開始時の残機で 1 以上の整数とし、無敵中でない被弾ごとに 1 減る。残機が 0 になった tick で stage は gameOver として終わる（Phase 2A-6、design 7.1）。MVP の basic `PlayerDefinition` は `graze` と `bomb` field を持たない。Basic core validator は未知 field として拒否し、feature module schema 導入後だけ `graze.radius` / `graze.oncePerBullet` や `bomb.definition` を許可する。Bomb module 有効時でも bomb 未所持の自機を表したい場合は feature schema 側で `bomb.definition: null` を許可するが、この null 契約は basic schema へ持ち込まない。
+`life.initialLives` は開始時の残機で 1 以上の整数とし、無敵中でない被弾ごとに 1 減る。残機が 0 になった tick で stage は gameOver として終わる（Phase 2A-6、design 7.1）。
+
+Phase 3-1 で `graze` を有効にした場合、全ての自機に次の設定を加える。外周の半径は `collision.radius` より大きい有限数、`oncePerBullet` は真偽値とする。無効なときに指定すると `feature.disabled` になる。ボムの設定は後続の機能で扱う。
+
+```yaml
+graze:
+  radius: 12
+  oncePerBullet: true
+```
 
 Player movement は `InputFrame.axes` を intent として扱い、`focus` held 中は `focusSpeed`、それ以外は `speed` を使う。低速移動の意味を守るため `focusSpeed <= speed` を content validation で要求し、MVP では `speed` / `focusSpeed` ともに `16` 以下に制限する。斜め入力は通常移動より速くならないよう正規化し、自機中心は playfield の `x=0..384`、`y=0..448` 内へ clamp する。Shot 生成は system order に従って movement 前の player position を使い、同じ tick の `GameFrame.state` では player が movement 後の position になる。
 
@@ -1048,7 +1064,9 @@ Phase 2A-10 の sample app の実装:
 - 敵本体判定: 攻撃可能範囲と接触ダメージ範囲を分ける
 - Debug overlay で collider を表示可能にする
 
-グレイズを採用する場合は、被弾判定より外側に `GrazeCollider` を追加する。Graze 判定は hit radius を除いた annulus として扱い、同じ tick に hit が成立した enemy bullet では graze を発生させない。`oncePerBullet` が有効な場合は bullet id ごとに graze 済み set を持ち、同一 bullet の再加点を禁止する。
+グレイズは自機の被弾判定の外側で、敵弾がかすめた回数を数える（Phase 3-1）。自機と敵弾の中心間の距離を d、敵弾の半径を r とすると、`collision.radius + r < d ≤ graze.radius + r` が成立する弾を対象にする。計算には距離の二乗を使う。被弾判定に重なる弾はすべて除き、別の弾が同じ tick にかすめたときは数える。無敵の残り時間が 1 から 0 に減る tick まで判定を休む。
+
+`oncePerBullet: true` では一度離れて再び近づいても同じ弾を数えない。`false` では条件を満たす tick ごとに数える。グレイズ単独で得点は変わらない。sample では累計が 1 以上になると HUD の `GRAZE` に表示し、pause 中と結果画面でも値を保つ。
 
 高速弾のすり抜けを避けるため、敵弾と自機判定は tick 間の移動線分に対する swept circle collision を基本とする。player shot と enemy hitbox も、shot の `collisionMode` に応じて swept circle または segment 判定を使う。実装初期は、1 tick の移動量が判定半径合計を大きく超える entity について collision sampling を追加するか、content validation で最大速度を制限する。
 
@@ -1157,6 +1175,7 @@ Event payload は各 system step で発生した時点の事実を表し、`Game
 | `enemyBulletsSpawnedBatch` | 敵弾生成を batch で通知 |
 | `playerShotsSpawnedBatch` | プレイヤーショット生成を batch で通知 |
 | `playerHit` | 被弾、残機処理、無敵演出 |
+| `playerGrazed` | その tick にかすめた敵弾の `bulletIds`（昇順・空でない）とステージ中の累計 `total` を 1 件にまとめる |
 | `bombUsed` | ボム演出、弾消し |
 | `bossPhaseChanged` | UI、BGM、背景演出 |
 | `scoreChanged` | HUD 更新（reason は `enemyDefeated` か `pickupCollected`） |
@@ -1694,6 +1713,7 @@ type ReadonlyGameState = {
   };
   score: number;
   entities: ReadonlyArray<ReadonlyEntityState>;
+  features?: Readonly<{ grazeCount?: number; pickups?: readonly ReadonlyPickupState[] }>;
 };
 
 type CoreResult<T> =
@@ -1809,7 +1829,9 @@ Feature registration（Phase 2B-4、`src/basic/extension/feature-module.ts`）:
 
 - feature は `src/features/<feature>/index.ts` を package の subpath export（`@danmaku-kit/core/features/<feature>`）で公開し、`defineFeature()` で作った `DanmakuCoreFeature` を export する。host は `createDanmakuCore({ coreVersion, features: [...] })` に渡す（文字列の引数は従来どおり `coreVersion`）。`DanmakuCoreFeature` は中身を読めない型で、`defineFeature()` が作った値だけを受け付け、偽の値、同じ feature の重複、既知でない feature、不正な `stateVersion` や hook は TypeError にする。
 - `GameDefinition.enabledFeatures` は `features` に渡された feature だけを受け付け、渡されていない既知の feature は feature ごとに `feature.unsupported`（`targetId` 付き）にする。feature を 1 つも渡さない Core は、従来どおり `enabledFeatures: []` だけを受け付ける。
-- Core は有効な feature の module を canonical feature order で呼ぶ。`load()` は basic の検証に通った definition に `validateContent()` を当てて error と warning を足し、`startStage()` は `createInitialState()` で state を作り、tick は `spawn`（spawn bullets / player shots の後）と `scoring`（collision resolution と basic の scoring の後、cleanup の前）の位置で system を実行する。serialize は `serializeState()` を `SerializedEnabledFeatureState` の payload に、state hash は `hashState()` を feature state に入れ、restore は feature ごとに 1 つの state と `stateVersion` を確かめてから `restoreState()` で state を作る（spawn から到達できる state だけを受け付けるのは module の責務）。
+- Core は有効な feature の module を canonical feature order で呼ぶ。`load()` は basic の検証に通った definition に `loadContent()` を当てて error と warning を足し、`startStage()` は `createInitialState()` で state を作る。tick の呼び出し位置は 7.1 の表に従う。serialize は `serializeState()` を `SerializedEnabledFeatureState` の payload に、state hash は `hashState()` を feature state に入れ、restore は feature ごとに 1 つの state と `stateVersion` を確かめてから `restoreState()` で state を作る。
+- Phase 3-1 の `grazeFeature` は `@danmaku-kit/core/features/graze` から登録する。`beforePlayerHit` では被弾判定と共有する grid に外周の半径を渡して候補を得る。この位置での採番と加点はできない。frame に出す値は `state.features.grazeCount` だけである。
+- graze の保存と hash の payload は `{ count, bulletIds }`、`stateVersion` は 1。累計は非負の安全な整数で、`bulletIds` は重複を防ぐために保持する生存中の敵弾 id の昇順列（`oncePerBullet: false` では空）。basic の hash version は 4 のまま。復元時には発射可能数、採番、残っている敵弾との整合、最後の tick の位置と無敵時間から確定できる判定を検査する。入力履歴に依存する過去の全軌跡は保存しない。
 - feature の state は JSON 互換の plain data で、Core が committed state に feature ごとに持って freeze する。hook が plain data でない値を返せば、startStage と tick は `stageSession.fatal`、restore は `state.invalidShape` にする。system の error は tick の fatal になる。
 - `loadContent()` は load 時に 1 度だけ feature の content（pickup は `pickupsById`）を作り、Core は hook の文脈の `content` に渡す（Phase 2B-5）。
 - entity を持つ feature のための hook（Phase 2B-6）: tick の文脈は basic の entity、entity id の採番（basic と同じ allocator）、feature の event（`FeatureGameEvent`、文脈の tick のものだけ）の発行を持ち、`scoring` の文脈だけがその tick に撃破された enemy と score の加算（0 以上の safe integer）を持つ。誤った event や score は fatal にする。`projectFrameState()` は frame の `state.features` を、`holdsStageClear()` は stage の clear を待たせるかを返す。restore の文脈は `nextEntityId` と basic の entity の採番 tick（`entityAllocationTicks`）を持ち、`maxAllocations()` は restore の `nextEntityId` の allocation envelope に feature が採番し得る数を足す。stage の状態は feature の state を restore した後に、`holdsStageClear()` を含めて検証する。
@@ -2086,7 +2108,7 @@ CI artifact path は `artifacts/debug-state/<test-name>-tick-<tick>.json` とす
 
 ```ts
 type HeadlessDebugStateDump = Readonly<{
-  schemaVersion: "3";
+  schemaVersion: "4";
   kind: "headless";
   // committed state が次に受け付ける input tick
   tick: number;
@@ -2101,17 +2123,20 @@ type HeadlessDebugStateDump = Readonly<{
     | "entitySpawned"
     | "entityDestroyed"
     | "playerHit"
+    | "playerGrazed"
     | "playerShotsSpawnedBatch"
     | "enemyBulletsSpawnedBatch"
     | "scoreChanged"
     | "stageCleared"
-    | "gameOver",
+    | "gameOver"
+    | "pickupsSpawnedBatch"
+    | "pickupCollected",
     number
   >> | null;
 }>;
 ```
 
-`eventCounts` は `GameEvent` の全 type を持つ。Phase 2A-6 で `stageCleared` と `gameOver` を加え、`schemaVersion` を 2 に上げた。Phase 2B-6 で pickup feature の `pickupsSpawnedBatch` と `pickupCollected` を加え、`schemaVersion` を 3 に上げた。
+`eventCounts` は `GameEvent` の全 type を持つ。Phase 2A-6 で `stageCleared` と `gameOver` を加えて version 2、Phase 2B-6 で `pickupsSpawnedBatch` と `pickupCollected` を加えて version 3、Phase 3-1 で `playerGrazed` を加えて version 4 とした。`playerGrazed` は複数の弾をまとめた場合も 1 件と数える。
 
 Phase 1C-4 では、上記 headless summary schema、artifact naming、state / PRNG hash、count metrics と、21.4 の field-level replay divergence artifact を実装済みである。summary dump だけから entity / component / event / PRNG の値は復元できないため、field-level diff は検証済み replay compatibility metadata と expected / actual の各 `ReplayDivergenceSide` を入力にする。`ok` side だけが `HashableGameState`、順序付き `GameFrame.events`、parse後の `InputFrame`、summaryを持ち、早期終了とtick失敗は `missing` / `error` として扱う。`HeadlessDebugStateDump` はreportの各`ok` sideに置く概要fieldであり、deterministic snapshotの代用にはしない。
 
@@ -2335,4 +2360,4 @@ Phase 2A（Minimum playable）は完了した。Core に path movement、enemy b
 
 Phase 2B（Authoring / content expansion）は完了した。最初の optional feature module として pickup を Core の determinism contract（serialize、state hash、restore、replay）を保って足し、Pattern DSL に `repeat`、`radial`、`stream`、difficulty の `if` と意味の検証を加えた。sample app には content の hot reload、dev / test build の Preview（単体再生、1 tick 送り、overlay、dev-only の cheat、start paused）を置き、content authoring の examples と error guide、sample content spec を test で content と Core の code に同期させ、Preview の決定的な画面の browser regression test と CI の browser job を足した。判定は `docs/implementation-plan.md` の「Phase 2B 完了判定」にある。
 
-次は Phase 3（22）のプレイフィールで、グレイズ、ボム、弾消し、hit stop、screen shake、属性切替、rank、replay UI を扱う。
+Phase 3（22）に入り、グレイズを実装した。次はボムの入力と所持数を扱う。順序と完了条件は `docs/implementation-plan.md` の「Phase 3 タスク分割」に置く。

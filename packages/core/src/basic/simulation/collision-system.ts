@@ -9,6 +9,8 @@ import type { PlayerShotRuntimeEntity } from "../entities/player-shot/model.ts";
 import type { RuntimeEntityState } from "../entities/runtime-entity.ts";
 
 type CollisionResolutionOptions = Readonly<{
+  /** 有効な feature が被弾直前の候補を必要とするときだけ呼ぶ。自機が無敵なら呼ばない。 */
+  beforePlayerHit?(query: (radius: number) => readonly Readonly<{ id: number; collisionRadius: number; distanceSquared: number }>[]): void;
   /** debug serializer を登録した test session だけ true にする。省略時は計測せず hot path に counter を作らない。 */
   collectMetrics?: boolean;
   playerInvincibleTicksAfterHit: number;
@@ -55,6 +57,14 @@ export function resolveCollisionAndScoring(
   const playerWasInvincibleAtTickStart = Boolean(player && player.invincibleTicksRemaining > 0);
   if (player && player.invincibleTicksRemaining === 0) {
     const bulletGrid = new CollisionGrid(getEnemyBullets(workingEntities));
+    options.beforePlayerHit?.((radius) => {
+      const candidates = queryCandidates(bulletGrid, player, metrics, radius);
+      return candidates.map((bullet) => ({
+        id: bullet.id,
+        collisionRadius: bullet.collisionRadius,
+        distanceSquared: distanceSquared(player, bullet),
+      }));
+    });
     const bulletHit = findFirstCollision(player, queryCandidates(bulletGrid, player, metrics));
     if (bulletHit) {
       const hitPlayer = applyPlayerHit(player, options.playerInvincibleTicksAfterHit);
@@ -212,19 +222,24 @@ function queryCandidates<T extends RuntimeEntityState>(
   grid: CollisionGrid<T>,
   source: RuntimeEntityState,
   metrics: CollisionMetrics | null,
+  radius = source.collisionRadius,
 ): T[] {
-  const candidates = grid.query(source.position, source.collisionRadius);
+  const candidates = grid.query(source.position, radius);
   if (metrics) {
     metrics.candidates += candidates.length;
   }
   return candidates;
 }
 
-function circlesOverlap(left: RuntimeEntityState, right: RuntimeEntityState): boolean {
+function distanceSquared(left: RuntimeEntityState, right: RuntimeEntityState): number {
   const dx = left.position.x - right.position.x;
   const dy = left.position.y - right.position.y;
+  return dx * dx + dy * dy;
+}
+
+function circlesOverlap(left: RuntimeEntityState, right: RuntimeEntityState): boolean {
   const radius = left.collisionRadius + right.collisionRadius;
-  return dx * dx + dy * dy <= radius * radius;
+  return distanceSquared(left, right) <= radius * radius;
 }
 
 function replaceEntity(

@@ -6,7 +6,10 @@
 最初の設計書は [docs/design.md](docs/design.md) にあります。実装順序は
 [docs/implementation-plan.md](docs/implementation-plan.md) で管理します。
 
-現在の状況: Phase 2B（Authoring / content expansion）まで完了した。ブラウザで sample stage 1 を clear まで遊べ、content を YAML で書いて
+現在は [Phase 3（プレイフィール）](docs/implementation-plan.md#phase-3-タスク分割プレイフィール) に入り、最初の機能としてグレイズを追加した。
+敵弾が自機の当たり判定のすぐ外を通ると、同じ弾につき 1 回、画面上部の `GRAZE` が増える。無敵中は数えず、得点は変わらない。
+
+Phase 2B（Authoring / content expansion）まで完了した。ブラウザで sample stage 1 を clear まで遊べ、content を YAML で書いて
 validate-content の診断と docs（[examples](docs/content-authoring/examples/README.md)、[error guide](docs/content-authoring/error-guide.md)、
 [sample content spec](docs/sample-content-spec.md)）で直し、dev server の Preview で単体再生して確かめられる。完了の判定は
 [docs/implementation-plan.md](docs/implementation-plan.md) の「Phase 2A 完了判定」と「Phase 2B 完了判定」にある。

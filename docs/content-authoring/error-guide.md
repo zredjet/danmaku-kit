@@ -118,7 +118,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 
 - 重要度: error
 - 原因: 必須の field がない、型が違う、値が範囲の外（負の `hp`、0 以下の `duration`、上限を超える数など）、1 つの pattern の step に `wait` / `fire` / `loop` / `repeat` / `if` のうち 2 つ以上の key がある、`steps` と `fireOnSpawn` を両方書いた、など。validate-content も、game-definition の `contentVersion` がない、collection の file が object でない、といった読み込みの形の誤りをこの code で出す。message に field と条件が出る。
-- 直し方: message の field を条件どおりに直す。
+- 直し方: message の field を条件どおりに直す。`graze` を有効にしたら、全自機に `graze` を指定する。`graze.radius` にはその自機の `collision.radius` より大きい有限の数、`graze.oncePerBullet` には `true` か `false` を書く。
 
   ```yaml
   # enemy.hp must be a positive number
@@ -126,7 +126,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
   hp: 10   # 正しい
   ```
 
-- schema path: message の field（`content.enemies[0].hp` など）
+- schema path: message の field（`content.enemies[0].hp`、`content.players[<index>].graze`、その下の `radius` や `oncePerBullet` など）
 
 ### `definition.unknownField`
 
@@ -255,7 +255,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 
 - 重要度: error
 - 原因: `enabledFeatures` に Core の知らない feature の名前がある。
-- 直し方: 綴りを直す。Core が知る名前は `pickup`、`bomb`、`graze`、`affinity`、`rank`、`advancedScoring` で、今 module があるのは `pickup` だけ（他は予約した名前で、`feature.unsupported` になる）。
+- 直し方: 綴りを直す。Core が知る名前は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`advancedScoring` で、今 module があるのは `graze` と `pickup`（他は予約した名前で、`feature.unsupported` になる）。
 - schema path: `enabledFeatures`
 
 ### `feature.duplicate`
@@ -268,16 +268,16 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `feature.unsupported`
 
 - 重要度: error
-- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。`bomb`、`graze`、`affinity`、`rank`、`advancedScoring` は名前だけ予約していて module がまだないので、validate-content（`pickup` を登録している）ではこれらを書くとこの error になる。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
-- 直し方: module のない feature は `enabledFeatures` から外す。`pickup` なら、content を使う runtime で module を登録する（sample title は `src/main.ts` で `pickupFeature` を渡す）。
+- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。validate-content は `graze` と `pickup` を登録している。`bomb`、`affinity`、`rank`、`advancedScoring` は名前だけ予約していて module がまだない。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
+- 直し方: module のない feature は `enabledFeatures` から外す。`graze` や `pickup` を使うなら、runtime で対応する module を登録する（sample title は `src/main.ts` で `grazeFeature` と `pickupFeature` を渡す）。
 - schema path: `enabledFeatures`
 
 ### `feature.disabled`
 
 - 重要度: error
-- 原因: `enabledFeatures` にない feature の field を使った（pickup を有効にせずに enemy の `drops` を書いたなど）。
+- 原因: `enabledFeatures` にない feature の field を使った。自機の `graze` には `graze`、敵の `drops` には `pickup` が必要になる。
 - 直し方: feature を `enabledFeatures` に入れるか、field を消す。
-- schema path: feature の field（`content.enemies[<index>].drops` など）
+- schema path: feature の field（`content.players[<index>].graze`、`content.enemies[<index>].drops`）
 
 ### `feature.disabledContent`
 
