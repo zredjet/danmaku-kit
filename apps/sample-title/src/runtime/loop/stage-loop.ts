@@ -1,6 +1,7 @@
 import type { CoreError, GameEvent, GameFrame, InputFrame, StageSession } from "@danmaku-kit/core";
 
 import type { KeyboardInputAdapter } from "../input/keyboard-input.ts";
+import { recordInput } from "../input/record-input.ts";
 import { FixedTickClock } from "./fixed-tick-clock.ts";
 
 /** 1 render frame を進めた結果。tick が失敗した後は、同じ error を返し続ける。 */
@@ -95,7 +96,7 @@ export class StageLoop {
       executedTicks += 1;
       this.#latestFrame = result.value;
       this.#latestInput = input;
-      this.#recordedInputs?.push(input);
+      this.#recordedInputs?.push(recordInput(input));
       events.push(...result.value.events);
       if (this.ended) {
         break;

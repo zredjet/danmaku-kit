@@ -180,6 +180,9 @@ function loseAndReplay(flight: Flight) {
     };
     const frame = flight.advance(input);
     focused.push(input.held.includes("focus"));
+    input.held = [];
+    input.pressed = [];
+    input.axes.moveX = -1;
     effects.update();
     effects.collect(flight, frame, (cue) => {
       if (cue === "damage") damage.push(tick);
@@ -234,6 +237,15 @@ test("campaign banks cleared scores only, resets stocks on retry and ends after 
   assert.throws(() => orbit.replay());
   clear(orbit);
   assert.equal(snapshots, 0, "HP display does not serialize a stage");
+  assert.ok(orbit.canAdvance);
+  const rerun = orbit.replay();
+  for (let tick = 0; tick < orbit.tick; tick++) {
+    rerun.advance({ tick, axes: { moveX: 0, moveY: 0 }, held: [], pressed: [], released: [] });
+  }
+  assert.equal(rerun.score, orbit.score);
+  assert.equal(rerun.cleared, true);
+  assert.equal(rerun.canAdvance, false);
+  assert.throws(() => rerun.next());
   assert.ok(orbit.canAdvance);
   const failed = orbit.next();
   fresh(failed, 1, orbit.score);

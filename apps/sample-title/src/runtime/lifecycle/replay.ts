@@ -1,5 +1,6 @@
-import type { ReplayPlayback, ReplaySession, SerializedGameState } from "@danmaku-kit/core";
+import type { InputFrame, ReplayPlayback, ReplaySession, SerializedGameState } from "@danmaku-kit/core";
 
+import { recordInput } from "../input/record-input.ts";
 import { StageLoop } from "../loop/stage-loop.ts";
 
 export type ReplayStatus = "available" | "playback" | null;
@@ -14,14 +15,26 @@ export function recordPlayback(seed: string, loop: StageLoop): ReplayPlayback | 
   if (!saved.ok) {
     return null;
   }
+  return stageRecording(seed, saved.value, inputs);
+}
+
+/** 通し・練習ともに、完了した 1 面の tick 0 からの記録だけを再生形式にする。 */
+export function stageRecording(
+  seed: string, saved: SerializedGameState, inputs: readonly InputFrame[],
+): ReplayPlayback {
+  if (saved.state.stageStatus === "playing" || inputs.length !== saved.expectedTick
+    || inputs.some((input, index) => input.tick !== index)) {
+    throw new Error("expected a complete stage recording");
+  }
   const {
     coreVersion, schemaVersion, contentVersion, inputFormatVersion, stageId, difficulty, playerId, enabledFeatures,
-  } = saved.value;
+  } = saved;
   return Object.freeze({
     metadata: Object.freeze({
-      coreVersion, schemaVersion, contentVersion, inputFormatVersion, stageId, difficulty, playerId, enabledFeatures, seed,
+      coreVersion, schemaVersion, contentVersion, inputFormatVersion, stageId, difficulty, playerId,
+      enabledFeatures: Object.freeze([...enabledFeatures]), seed,
     }),
-    inputs: Object.freeze([...inputs]),
+    inputs: Object.freeze(inputs.map(recordInput)),
   });
 }
 

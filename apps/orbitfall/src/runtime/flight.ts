@@ -1,6 +1,9 @@
 import type {
   CoreResult, GameDefinition, GameFrame, InputFrame, LoadedGame, ReplaySession, StageSession,
 } from "@danmaku-kit/core";
+import { recordInput } from "../../../sample-title/src/runtime/input/record-input.ts";
+import { Campaign, type Route } from "../../../sample-title/src/runtime/lifecycle/campaign.ts";
+import { stageRecording } from "../../../sample-title/src/runtime/lifecycle/replay.ts";
 
 export const sectors = [
   { id: "stage.01_orbit", art: "orbit", name: "衛星軌道", title: "LOW ORBIT", boss: "enemy.warden", color: "#62faff" },
@@ -8,7 +11,7 @@ export const sectors = [
   { id: "stage.03_core", art: "facility", name: "地下炉心施設", title: "REACTOR", boss: "enemy.citadel", color: "#72ffb4" },
 ] as const;
 export type Sector = typeof sectors[number];
-export type Route = "campaign" | "practice";
+const stageIds = sectors.map((sector) => sector.id);
 
 export function unwrap<T>(result: CoreResult<T>): T {
   if (!result.ok) throw new Error(result.errors.map((e) => e.message).join("\n"));
@@ -24,11 +27,9 @@ export class Flight {
   readonly #definition: GameDefinition;
   readonly #session: StageSession;
   readonly #seed: string;
-  #record: InputFrame[] = [];
-  readonly index: number;
-  readonly route: Route;
-  readonly carried: number;
-  #playback?: ReplaySession;
+  readonly #record: InputFrame[] = [];
+  readonly #progress: Campaign;
+  #playback?: { session: ReplaySession; inputs: readonly InputFrame[] };
   #bossId?: number;
   frame?: GameFrame;
   bossHp = 0;
@@ -36,13 +37,12 @@ export class Flight {
   kills = 0;
   tick = 0;
 
-  constructor(game: LoadedGame, definition: GameDefinition, route: Route, index = 0, carried = 0) {
+  constructor(game: LoadedGame, definition: GameDefinition, route: Route | Campaign, index = 0) {
     this.#game = game;
     this.#definition = definition;
-    this.sector = sectors[index]!;
-    this.index = index;
-    this.route = route;
-    this.carried = carried;
+    this.#progress = typeof route === "string" ? Campaign.start(stageIds, route, index) : route;
+    this.sector = sectors[this.index]!;
+    if (this.sector?.id !== this.#progress.stageId) throw new Error("unknown ORBITFALL stage");
     const stage = definition.content.stages.find((s) => s.id === this.sector.id)!;
     this.bossTick = stage.timeline.find((step) => step.action.enemy === this.sector.boss)!.tick;
     this.bossMax = definition.content.enemies.find((e) => e.id === this.sector.boss)!.hp;
@@ -50,20 +50,23 @@ export class Flight {
     this.#session = unwrap(game.startStage({ stageId: stage.id, difficulty: "normal", seed: this.#seed }));
   }
 
+  get index(): number { return this.#progress.index; }
+  get route(): Route { return this.#progress.route; }
+  get carried(): number { return this.#progress.carried; }
   get replaying(): boolean { return !!this.#playback; }
   get score(): number { return this.carried + (this.frame?.state.score ?? 0); }
   get cleared(): boolean { return this.frame?.state.status === "stageCleared"; }
   get canAdvance(): boolean {
-    return this.cleared && this.route === "campaign" && this.index < sectors.length - 1;
+    return !this.replaying && this.#progress.canAdvance(this.frame?.state);
   }
 
   next(): Flight {
     if (!this.canAdvance) throw new Error("次のステージには進めません");
-    return new Flight(this.#game, this.#definition, this.route, this.index + 1, this.score);
+    return new Flight(this.#game, this.#definition, this.#progress.next(this.frame?.state));
   }
 
   retry(): Flight {
-    return new Flight(this.#game, this.#definition, this.route, this.index, this.carried);
+    return new Flight(this.#game, this.#definition, this.#progress);
   }
 
   /** 元の結果は残し、別の session で直前のプレイを再生する。 */
@@ -71,24 +74,16 @@ export class Flight {
     if (!this.frame || this.frame.state.status === "playing" || this.replaying) {
       throw new Error("未完了のプレイは再生できません");
     }
-    const { coreVersion, schemaVersion, contentVersion, inputFormatVersion, stageId, difficulty, playerId, enabledFeatures }
-      = unwrap(this.#session.serialize());
+    const record = stageRecording(this.#seed, unwrap(this.#session.serialize()), this.#record);
     const playback = this.retry();
-    playback.#playback = unwrap(this.#game.createReplayPlayback({
-      metadata: {
-        coreVersion, schemaVersion, contentVersion, inputFormatVersion, stageId, difficulty, playerId,
-        enabledFeatures, seed: this.#seed,
-      },
-      inputs: this.#record,
-    }));
-    playback.#record = this.#record;
+    playback.#playback = { session: unwrap(this.#game.createReplayPlayback(record)), inputs: record.inputs };
     return playback;
   }
 
   advance(input: InputFrame): GameFrame {
-    const frame = this.#playback ? unwrap(this.#playback.tick()) : unwrap(this.#session.tick(input));
-    if (!this.#playback) this.#record.push(input);
-    this.focus = this.#record[this.tick]!.held.includes("focus");
+    const frame = this.#playback ? unwrap(this.#playback.session.tick()) : unwrap(this.#session.tick(input));
+    if (!this.#playback) this.#record.push(recordInput(input));
+    this.focus = (this.#playback?.inputs[this.tick] ?? input).held.includes("focus");
     this.frame = frame;
     this.tick++;
     for (const event of frame.events) {
