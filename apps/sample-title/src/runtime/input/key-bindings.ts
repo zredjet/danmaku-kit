@@ -1,10 +1,10 @@
-import type { GameplayActionId } from "@danmaku-kit/core";
+import type { GameDefinition, GameplayActionId } from "@danmaku-kit/core";
 
 /** held 中の方向から tick ごとの `InputFrame.axes` を作る移動方向。 */
 export type MoveDirection = "moveLeft" | "moveRight" | "moveUp" | "moveDown";
 
 /** Runtime / UI が消費する action。`InputFrame` と replay には入れない（design 11）。 */
-export type UiActionId = "pause" | "confirm" | "toggleDebug";
+export type UiActionId = "pause" | "confirm" | "toggleDebug" | "replay";
 
 /** physical key を割り当てられる action。 */
 export type KeyBindingAction = MoveDirection | GameplayActionId | UiActionId;
@@ -16,13 +16,13 @@ export type KeyBinding = Readonly<{
 }>;
 
 /** Core が canonical order として扱う gameplay action の並び。`InputFrame` の action 配列もこの順に作る。 */
-export const GAMEPLAY_ACTIONS = Object.freeze(["shot", "focus"] as const satisfies readonly GameplayActionId[]);
+export const GAMEPLAY_ACTIONS = Object.freeze(["shot", "focus", "bomb", "switchAffinity"] as const satisfies readonly GameplayActionId[]);
 
 // Core に gameplay action が増えたとき、並びへの追加漏れを型エラーにする。
 true satisfies [Exclude<GameplayActionId, (typeof GAMEPLAY_ACTIONS)[number]>] extends [never] ? true : false;
 
 /** UI / lifecycle action の一覧。 */
-export const UI_ACTIONS = Object.freeze(["pause", "confirm", "toggleDebug"] as const satisfies readonly UiActionId[]);
+export const UI_ACTIONS = Object.freeze(["pause", "confirm", "toggleDebug", "replay"] as const satisfies readonly UiActionId[]);
 
 // UI action が増えたとき、一覧への追加漏れを型エラーにする。
 true satisfies [Exclude<UiActionId, (typeof UI_ACTIONS)[number]>] extends [never] ? true : false;
@@ -35,10 +35,20 @@ export const DEFAULT_KEY_BINDINGS: readonly KeyBinding[] = Object.freeze([
   Object.freeze({ action: "moveDown", keys: Object.freeze(["ArrowDown"]) }),
   Object.freeze({ action: "shot", keys: Object.freeze(["KeyZ"]) }),
   Object.freeze({ action: "focus", keys: Object.freeze(["ShiftLeft", "ShiftRight"]) }),
+  Object.freeze({ action: "bomb", keys: Object.freeze(["KeyX"]) }),
+  Object.freeze({ action: "switchAffinity", keys: Object.freeze(["KeyC"]) }),
   Object.freeze({ action: "pause", keys: Object.freeze(["Escape", "KeyP"]) }),
   Object.freeze({ action: "confirm", keys: Object.freeze(["Enter", "Space"]) }),
   Object.freeze({ action: "toggleDebug", keys: Object.freeze(["Backquote", "F3"]) }),
+  Object.freeze({ action: "replay", keys: Object.freeze(["KeyV"]) }),
 ] satisfies readonly KeyBinding[]);
+
+/** 無効な feature の action は Core が受け付けないので、対応するキーを登録しない。 */
+export function keyBindingsFor({ enabledFeatures }: Pick<GameDefinition, "enabledFeatures">): readonly KeyBinding[] {
+  return DEFAULT_KEY_BINDINGS.filter(({ action }) =>
+    (action !== "bomb" || enabledFeatures.includes("bomb"))
+    && (action !== "switchAffinity" || enabledFeatures.includes("affinity")));
+}
 
 /**
  * key binding を physical key から action への表にする。

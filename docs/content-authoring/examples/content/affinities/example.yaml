@@ -1,0 +1,15 @@
+id: affinity.example
+version: 1
+# 中立を表す none は予約値。ここには異なる 2 種の名前を指定する。
+values: [blue, red]
+rules:
+  same:
+    playerBulletVsEnemy: normal
+    enemyBulletVsPlayer: absorb
+  opposite:
+    playerBulletVsEnemy: damage_bonus
+    enemyBulletVsPlayer: damage
+  switch:
+    # 次の切替までの tick 数。切替時も自機の射撃入力を保つ。
+    cooldownTicks: 8
+    keepsShotBuffer: true

@@ -33,6 +33,9 @@ export type PatternId = `pattern.${string}`;
 export type PathId = `path.${string}`;
 /** pickup 定義の namespace 付き ID（pickup feature）。 */
 export type PickupId = `pickup.${string}`;
+export type BombId = `bomb.${string}`;
+export type AffinityRulesId = `affinity.${string}`;
+export type RankRuleId = `rank.${string}`;
 
 /**
  * runtime adapter が解決できる asset key の一覧。
@@ -60,6 +63,11 @@ export type PlayerDefinition = {
   collision: {
     radius: number;
   };
+  /** bomb を有効にしたときは全自機に指定する。装備しない自機は null。 */
+  bomb?: { definition: BombId | null };
+  /** affinity を有効にしたときの初期属性と切替順。 */
+  initialAffinity?: string;
+  availableAffinities?: readonly [string, string];
   /** graze feature を有効にしたときだけ、すべての自機に指定する。 */
   graze?: {
     /** 被弾の半径 `collision.radius` より大きいグレイズの半径（px）。 */
@@ -121,6 +129,7 @@ export type EnemyDefinition = {
   };
   hp: number;
   score: number;
+  affinity?: string;
   /** 撃破したときに出す pickup。pickup feature が有効なときだけ置ける（design 20）。 */
   drops?: readonly EnemyDropDefinition[];
 };
@@ -158,6 +167,9 @@ export type BulletDefinition = {
   id: BulletId;
   version: number;
   asset: string;
+  affinity?: string;
+  /** bomb が有効なときだけ参照し、未指定なら true とする。 */
+  clearOnBomb?: boolean;
   collision: {
     radius: number;
   };
@@ -363,8 +375,51 @@ export type ContentRegistry = {
   features?: FeatureContentRegistry;
 };
 
+/** 所持数、消費数と発動効果をまとめたボムの定義（design 9.4）。 */
+export type BombDefinition = {
+  id: BombId;
+  version: number;
+  asset: string;
+  cost: number;
+  inventory: { initialBombs: number; maxBombs: number; refill: { type: "none" } };
+  invincibleTicks: number;
+  effects: readonly BombEffect[];
+};
+
+export type BombEffect =
+  | { type: "clearBullets"; target: "enemyBullet"; radius: "fullScreen"; scorePerBullet: number }
+  | { type: "damageEnemies"; damage: number; radius: "fullScreen" }
+  | { type: "emitEvent"; event: "bombUsed" };
+
+/** 2 種の属性に対する衝突結果と切替待ち時間（design 9.11）。 */
+export type AffinityRules = {
+  id: AffinityRulesId;
+  version: number;
+  values: readonly [string, string];
+  rules: {
+    same: { playerBulletVsEnemy: "normal"; enemyBulletVsPlayer: "absorb" };
+    opposite: { playerBulletVsEnemy: "damage_bonus"; enemyBulletVsPlayer: "damage" };
+    switch: { cooldownTicks: number; keepsShotBuffer: true };
+  };
+};
+
+/** rank の初期値、変化量と弾幕に反映する項目（design 9.10）。 */
+export type RankRule = {
+  id: RankRuleId;
+  version: number;
+  enabled: true;
+  initial: number;
+  min: number;
+  max: number;
+  modifiers: { scoreGain: number; playerDeath: number; bombUse?: number };
+  appliesTo: { enemyHp: false; bulletSpeed: boolean; fireInterval: boolean };
+};
+
 /** optional feature ごとの content の collection。 */
 export type FeatureContentRegistry = {
+  bombs?: readonly BombDefinition[];
+  affinities?: readonly AffinityRules[];
+  rankRules?: readonly RankRule[];
   pickups?: readonly PickupDefinition[];
 };
 
@@ -377,5 +432,7 @@ export type GameDefinition = {
   schemaVersion: string;
   enabledFeatures: readonly EnabledFeature[];
   defaultPlayerId: PlayerId;
+  defaultAffinityRulesId?: AffinityRulesId;
+  defaultRankRuleId?: RankRuleId;
   content: ContentRegistry;
 };

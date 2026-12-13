@@ -17,9 +17,9 @@ export function isPlayerVisibleWhileInvincible(invincibleTicksRemaining: number)
 }
 
 /**
- * lifecycle を踏まえた自機の表示。点滅は tick が進む `playing` の間だけにし、`paused` や stage の終了で tick が止まったときに
+ * lifecycle を踏まえた自機の表示。点滅はプレイ・再生中だけにし、`paused` や stage の終了で tick が止まったときに
  * 隠れた相のまま自機が消えて見えないようにする。
  */
 export function isPlayerVisible(lifecycle: GameLifecycleState, invincibleTicksRemaining: number): boolean {
-  return lifecycle !== "playing" || isPlayerVisibleWhileInvincible(invincibleTicksRemaining);
+  return (lifecycle !== "playing" && lifecycle !== "replayPlayback") || isPlayerVisibleWhileInvincible(invincibleTicksRemaining);
 }

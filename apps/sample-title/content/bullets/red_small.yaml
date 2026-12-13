@@ -1,5 +1,6 @@
 id: bullet.red_small
 version: 1
 asset: bullet.red_small
+affinity: red
 collision:
   radius: 4

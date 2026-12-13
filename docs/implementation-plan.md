@@ -4,7 +4,7 @@
 
 ## 現在の実装スライス
 
-Phase 3（プレイフィール）を開始し、最初のグレイズを実装した。次はボムの定義、入力、所持数を扱う。実装順と検証条件は [Phase 3 タスク分割](#phase-3-タスク分割プレイフィール) にまとめた。
+Phase 3（プレイフィール）の 3-8 まで実装した。内容、検証結果、操作感の確認範囲は [Phase 3 タスク分割](#phase-3-タスク分割プレイフィール) にまとめた。
 
 名称の変更（Phase 2B の完了後）: project を danmaku-kit と名付け、package を `@danmaku-kit/core`（`packages/core`）、`@danmaku-kit/validate-content`、`@danmaku-kit/sample-title`、Core の公開 API を `createDanmakuCore()` / `DanmakuCore` / `DanmakuCoreOptions` / `DanmakuCoreFeature`、browser の debug hook を `window.__DANMAKU_KIT_DEBUG_STATE__` / `__DANMAKU_KIT_DEBUG_REPLAY__`、sample title の画面の title を DANMAKU KIT に変えた。state hash の xxHash64 seed（ASCII の "SHOOTING"、`STATE_HASH_XXHASH64_SEED`）と、test の fixture の `contentVersion`（`shooting-sample@content.*`）は、serialize と state hash の golden に入る値なので変えていない。以下の記録の package 名と path は新しい名前に置き換えてある。
 
@@ -145,9 +145,7 @@ Done:
 
 - Phase 3-1 で `graze` を追加し、sample stage 1 の固定入力で従来の得点とクリア時刻を保ちながらグレイズ 3 回を記録した。
 
-Next:
-
-- Phase 3-2 で `bomb` の有効・無効と、入力を消費する条件を決める。3-3 の被弾判定との順序も先にテストで固定する。
+- Phase 3-2〜3-8 でボムと弾消し、撃破とボムの演出、属性切替、ランク、リプレイ再生を追加した。操作は [README](../README.md) と [リプレイの記録と再生](replay.md) を参照。次の開発範囲は設計 22 の Phase 4（再利用性）。
 
 Phase 1C-1 は診断と出力の安定した契約、Phase 1C-2 は実績ある YAML parser と source span 付き診断の CLI 接続、Phase 1C-3 は静的 fixture と実プロセスの JSON / human golden contract を固定した。Phase 1C-4 は renderer / browser field を含まない headless debug state summary と、summary から値を復元せず deterministic snapshot、順序付き frame event、side 別 input、side status を比較する field-level replay divergence artifact を固定した。
 
@@ -212,7 +210,13 @@ Status legend:
 | `docs/design.md` 21.5 Browser regression | Preview の決定的な画面の screenshot diff、CI の browser test job | Done（Linux の baseline は判定の後に commit） | `apps/sample-title/e2e/`, `.github/workflows/` | Linux / macOS の baseline、CI での `npm run test:browser` | `npm run test:browser` |
 | `docs/design.md` 22 / 23 Phase 2B 完了 | design 22 の Phase 2B の 9 項目、design 23 と 21.6 の Phase 2B の項目の判定 | Done（判定の後に CI の実行と Linux の baseline で条件を満たした） | `docs/implementation-plan.md` の「Phase 2B 完了判定」 | 各項目に対応する test | `npm run check`, `npm run test:browser` |
 | `docs/design.md` 7.1 / 9.2 / 13 / 20 グレイズ | 自機設定、判定、復元、HUD | Done（3-1） | `packages/core/src/features/graze/`、validate-content、sample title | 有効・無効、被弾境界、無敵、再接近、復元、hash、stage 1 の golden、HUD | `npm run check`, `npm run test:browser` |
-| `docs/design.md` 9.4 / 11 ボム | 定義、入力、所持数 | Next（3-2） | `features/bomb/`、入力、validate-content | 残数、押しっぱなし、未登録・無効時の拒否、復元 | `npm run check` |
+| `docs/design.md` 9.4 / 11 ボム | 定義、入力、所持数 | Done（3-2） | `features/bomb/`、入力、validate-content | 残数、押しっぱなし、未登録・無効時の拒否、復元 | `npm run check` |
+| `docs/design.md` 7.1 / 9.4 / 13 ボム効果 | 無敵、弾消し、敵へのダメージと得点 | Done（3-3） | `features/bomb/`、`session/defense.ts`、`simulation/collision-system.ts` | 被弾とグレイズの順、撃破と drop の一意性 | `npm run check` |
+| `docs/design.md` 15.3 演出 | hit stop、screen shake | Done（3-4） | `runtime/view/impact-feedback.ts`、Phaser scene | 時間と入力の保持、演出の有無と保存値の照合 | `npm run check` |
+| `docs/design.md` 9.11 / 11 属性 | 切替、吸収、命中倍率、HUD | Done（3-5） | `features/affinity/`、sample title | 命中と同時の切替、待ち時間、中立、再生 | `npm run check`、`npm run test:browser` |
+| `docs/design.md` 9.10 rank | 上下限、出現時の発射速度と頻度 | Done（3-6） | `features/rank/`、`patterns/`、`serialization/restore/` | 倍率ごとの時刻表と復元、無効時の比較 | `npm run check` |
+| `docs/design.md` 20 / 21.4 再生 | 互換性、入力、終端と途中復元 | Done（3-7） | `basic/replay/` | 不正な記録と途中状態、連続再生との照合 | `npm run check` |
+| `docs/design.md` 6 / 22 再生操作 | 記録、再生、一時停止、再開、終了と復帰 | Done（3-8） | `runtime/lifecycle/`、HUD | `e2e/playback.spec.ts` | `npm run test:browser` |
 
 ## 次の作業順
 
@@ -880,15 +884,15 @@ design 23 の Phase 2B の項目（`content/pickups/*.yaml`、`content/patterns/
 | ID | 状態 | 実装範囲 | 完了を確かめるテスト |
 | --- | --- | --- | --- |
 | 3-1 | Done | グレイズの設定、敵弾との判定、回数表示 | 下記の Core、CLI、sample、browser の検証 |
-| 3-2 | Next | ボムの定義と自機からの参照、所持数と消費、入力の記録（9.4、11） | 無効な参照と入力を拒否し、有効時は押した瞬間だけ消費する。残数不足、同時押し、復元後の次の入力を検査する |
-| 3-3 | Queued | ボムの無敵と弾消し、敵へのダメージ、得点、HUD（7.1、9.4、13） | 使用と被弾が重なる tick、同 tick に生成される弾、消えた弾のグレイズ除外、撃破と pickup の重複防止を再生で確かめる |
-| 3-4 | Queued | hit stop と screen shake（15.3）。一時停止・入力・描画の扱いを runtime で定義する | 演出の有無で同じ入力列の state hash が一致し、再開直後に時間をまとめて消費しない。画面揺れで HUD と自機判定を見失わないことも確認する |
-| 3-5 | Queued | 属性切替の規則と入力、衝突結果、表示（9.11、10、11）。同属性、逆属性、中立の効果と切替の待ち時間を決めてから実装する | `none` で既存挙動を保ち、切替と命中が重なる tick、吸収とグレイズの優先順位、無効時の拒否、連続入力を検査する |
-| 3-6 | Queued | rank の上下限、更新要因と弾幕への反映（9.10） | 得点・被弾・ボムの同時発生と上下限を試す。発射時刻と速度が変わっても復元後の弾が一致し、無効時は従来の時刻表を保つ |
-| 3-7 | Queued | リプレイの読み込み、互換性検証、再生と途中復元（20、21.4） | 入力の欠番、途中終了、終端後の余剰、バージョンや feature の不整合を検出し、途中復元と連続再生の状態を照合する |
-| 3-8 | Queued | リプレイ UI とステージ通しの受け入れ（6、22） | ブラウザで記録、再生、一時停止、終了、タイトル復帰を確認する。実プレイと再生の最終状態を照合し、dev 専用 hook に依存しないことを確認する |
+| 3-2 | Done | ボムの定義と自機からの参照、所持数と消費、入力の記録（9.4、11） | 無効な参照と入力を拒否し、有効時は押した瞬間だけ消費する。残数不足、同時押し、復元後の次の入力を検査する |
+| 3-3 | Done | ボムの無敵と弾消し、敵へのダメージ、得点、HUD（7.1、9.4、13） | 使用と被弾が重なる tick、同 tick に生成される弾、消えた弾のグレイズ除外、撃破と pickup の重複防止を再生で確かめる |
+| 3-4 | Done | hit stop と screen shake（15.3）。一時停止・入力・描画の扱いを runtime で定義する | 演出の有無で同じ入力列の state hash が一致し、再開直後に時間をまとめて消費しない。画面揺れで HUD と自機判定を見失わないことも確認する |
+| 3-5 | Done | 属性切替の規則と入力、衝突結果、表示（9.11、10、11）。同属性、逆属性、中立の効果と切替の待ち時間を決めてから実装する | `none` で既存挙動を保ち、切替と命中が重なる tick、吸収とグレイズの優先順位、無効時の拒否、連続入力を検査する |
+| 3-6 | Done | rank の上下限、更新要因と弾幕への反映（9.10） | 得点と被弾、得点とボムの同時発生と上下限を試す。発射時刻と速度が変わっても復元後の弾が一致し、無効時は従来の時刻表を保つ |
+| 3-7 | Done | リプレイの読み込み、互換性検証、再生と途中復元（20、21.4） | 入力の欠番、途中終了、終端後の余剰、バージョンや feature の不整合を検出し、途中復元と連続再生の状態を照合する |
+| 3-8 | Done | リプレイ UI とステージ通しの受け入れ（6、22） | ブラウザで記録、再生、一時停止、終了、タイトル復帰を確認する。実プレイと再生の最終状態を照合し、dev 専用 hook に依存しないことを確認する |
 
-追加する feature は未登録・登録済みだが無効・有効・他 feature との併用を検証する。basic の byte 列を保つ変更は feature の `stateVersion` で区別する。入力形式や発射時刻表が変わる場合は、その変更を含む作業で互換性と復元方法を決める。Phase 3 全体の完了時には、各行のテスト結果と操作感の確認結果を分けて記録する。
+追加した feature は未登録、登録済みだが無効、有効、他 feature との併用を検証した。入力形式は `"1"`、basic の hash version は 4 を維持し、ボム・属性・ランクの各 `stateVersion` を 1 とした。headless dump はイベント追加に合わせて version 5 に更新した。
 
 ### 3-1 グレイズの検証
 
@@ -899,3 +903,21 @@ design 23 の Phase 2B の項目（`content/pickups/*.yaml`、`content/patterns/
 - `e2e/smoke.spec.ts` は最初のグレイズで HUD に累計が現れ、一時停止しても表示と保存状態が一致し、得点が増えないことを確かめる。グレイズによる加点は `advancedScoring` の規則を扱う際に検討する。
 
 手元で `npm run check`（697 件、sample の診断 0 件、production build）と `npm run test:browser`（Chromium 23 件）が通った。追加で normal / hard ごとに左右へ往復しながら撃つ入力と無操作を試し、合計 5,668 tick で各 tick 直前の保存データから 1 tick 進めた frame が連続実行と一致した。終了時の保存データも復元して照合した。
+
+### 3-2〜3-8 の検証（2026-12-13）
+
+| ID | 実装と確認結果 |
+| --- | --- |
+| 3-2 | `features/bomb/content.test.ts` と `simulation.test.ts` で定義、装備、無効な入力、押下と長押しの区別、残数不足、ショット同時押し、復元後の消費を確認した。CLI では YAML 上の問題の位置も検査する。 |
+| 3-3 | 被弾と同時にボムを使うと、同 tick に出た敵弾もグレイズや被弾の前に消える。`clearOnBomb: false` の弾は残り、無敵期間が終わると再び判定する。ショットで倒した敵と追加ダメージで倒した敵の両方で、撃破・得点・drop が 1 回ずつになる。改変した残数、無敵中の被弾、弾消しより前の弾の残存を拒否する。 |
+| 3-4 | `impact-feedback.test.ts` と `stage-01-defense.test.ts` で、停止中のキー操作、再開時の経過時間、カメラの移動量、一時停止、視差効果軽減を確認した。同じ入力列で演出の有無による保存状態のハッシュ差はない。 |
+| 3-5 | `features/affinity/simulation.test.ts` で同属性の吸収、逆属性と中立の被弾、グレイズとの順序、切替間隔、発射済みショットの命中時倍率、復元を確認した。設定例は [examples](content-authoring/examples/README.md) にある。 |
+| 3-6 | 得点と被弾、得点とボムの変化をそれぞれ合算してから上限と下限を適用する。ボムを使った tick の被弾は起こらない。`features/rank/simulation.test.ts` と `pattern-runner.test.ts` で出現ごとの速度、待ち時間の丸め、無効時の弾幕、途中復元、履歴の改変を検査した。別途、200 体が同じ長い命令列を使う例で、倍率 1 と 1.25 の両方で復元と次の tick の一致を確認した。 |
+| 3-7 | `basic/replay/playback.test.ts` は互換性、欠番・余剰・途中終了、保存位置と開始条件の不整合を検出する。sample の `runtime/lifecycle/replay.test.ts` はボムと属性切替を同時入力した直後からの再開を連続再生と比較し、終端で実プレイの保存値と照合する。 |
+| 3-8 | `e2e/defense.spec.ts` はブラウザの入力を headless で再現する。`e2e/playback.spec.ts` は結果画面とタイトルからの再生、一時停止、再開、中断、実プレイと再生の最終状態、タイトル復帰を確認する。最新 1 件をページ内に保持し、再読み込みでは消える。詳しくは [再生ガイド](replay.md) を参照。 |
+
+**自動検証**　ローカルの `npm run check` は型検査、749 件のテスト、sample 診断 0 件、production build が成功。`npm run test:browser` は Chromium 25 件が成功した。Preview の画面比較では操作とランクの行を DOM で別に検証し、その行だけを従来の撮影除外対象に追加した。既存の画像は更新していない。GitHub Actions と Linux での今回の変更の確認は未実施。
+
+**決定性とバランスの変化**　`sample-title@content.13` の normal の固定入力は tick 2216、3920 点、26 体撃破、32 個回収でクリアした。rank による補正で最初の radial は tick 1770 から 1769 へ移り、グレイズは 3 回から 5 回、被弾は 1 回から 0 回、終了時は残機 3、rank 1.0392。3-way と radial の角度は同じ。normal と hard のそれぞれで無操作、往復射撃、往復射撃にボムと属性切替を加えた入力を試し、計 9,982 tick で直前の保存状態を復元して 1 tick 進めた frame が連続実行と一致した。終了状態も復元して照合した。
+
+**操作と表示**　ローカルで production build を Chromium から操作し、デバッグ用の関数がない状態でクリアとゲームオーバーの両方を再生した。一時停止、再開、結果の HUD の一致、タイトル復帰を確認した。ボムの波紋、自機の属性表示とガード、再生中の案内も画像で確認した。停止時間や揺れの好み、難易度の体感は人による試遊評価を行っていない。

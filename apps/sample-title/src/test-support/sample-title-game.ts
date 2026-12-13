@@ -8,8 +8,11 @@ import {
   type LoadedGame,
   type StageSession,
 } from "@danmaku-kit/core";
+import { affinityFeature } from "@danmaku-kit/core/features/affinity";
+import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
+import { rankFeature } from "@danmaku-kit/core/features/rank";
 import { formatValidateContentHuman, loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 
 const sampleTitleRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -28,7 +31,7 @@ export async function loadSampleTitleDefinition(): Promise<GameDefinition> {
 
 /** `src/main.ts` と同じく、sample content が使う optional feature を登録した Core。 */
 export function createSampleTitleCore(): DanmakuCore {
-  return createDanmakuCore({ features: [grazeFeature, pickupFeature] });
+  return createDanmakuCore({ features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature] });
 }
 
 /** sample title の content を Core に load した `LoadedGame` を返す。 */

@@ -121,7 +121,7 @@ export function restoreStageState(
     difficulty: state.value.difficulty,
     expectedTick: state.value.expectedTick,
   });
-  const payload = parseRestoreDeterministicPayload(state.value, content, countFeatureAllocations(features, featureContext));
+  const payload = parseRestoreDeterministicPayload(state.value, content, countFeatureAllocations(features, featureContext), features);
   if (!payload.ok) {
     return payload;
   }
@@ -131,6 +131,7 @@ export function restoreStageState(
     entityAllocationTicks: payload.value.entityAllocationTicks,
     activeEntities: payload.value.activeEntities,
     maxEnemyBulletSpawns: payload.value.maxEnemyBulletSpawns,
+    score: payload.value.score,
   }));
   if (!featureStates.ok) {
     return featureStates;

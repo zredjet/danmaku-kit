@@ -1,4 +1,4 @@
-import { Loader, Scene, Scenes } from "phaser";
+import { Loader, Scene, Scenes, type GameObjects } from "phaser";
 
 import type { AssetLoadRequest } from "../assets/asset-loading.ts";
 
@@ -10,7 +10,9 @@ import type { GameShell, GameShellStep } from "../lifecycle/game-shell.ts";
 import { describeRuntimeEvent } from "../runtime-event.ts";
 import { retargetReloadedTextures } from "../view/definition-assets.ts";
 import { HIT_SPARK_BUDGET, HitSparks } from "../view/hit-sparks.ts";
+import { ImpactFeedback } from "../view/impact-feedback.ts";
 import { isPlayerVisible } from "../view/invincibility-blink.ts";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "../view/playfield.ts";
 import { PickupAttraction, collectViewEntities, type ViewEntity } from "../view/view-entities.ts";
 import type { StageSceneData } from "./boot-scene.ts";
 import { ColliderOverlay } from "./collider-overlay.ts";
@@ -23,6 +25,7 @@ export type StageSceneOptions = Readonly<{
   shell: GameShell;
   hud: HudPort;
   collisionRadii: ReadonlyMap<string, number>;
+  reducedMotion: boolean;
   /** Core と content の version（debug HUD の 1 行目）。content の hot reload で変わる。 */
   versionLabel: () => string;
   audioStatus: AudioStatus;
@@ -53,6 +56,8 @@ export class StageScene extends Scene {
   #debugOverlayShown = false;
   #syncedLifecycle: GameLifecycleState | null = null;
   readonly #sparks = new HitSparks();
+  readonly #impact: ImpactFeedback;
+  #pulse: GameObjects.Image | null = null;
   readonly #attraction = new PickupAttraction();
   #warming = false;
   #halted = false;
@@ -67,6 +72,7 @@ export class StageScene extends Scene {
   constructor(options: StageSceneOptions) {
     super("stage");
     this.#options = options;
+    this.#impact = new ImpactFeedback(options.reducedMotion);
   }
 
   init(data: StageSceneData): void {
@@ -88,6 +94,7 @@ export class StageScene extends Scene {
       capacities: data.viewPoolCapacities,
     });
     this.#sparkViews = new HitSparkViews(this, HIT_SPARK_BUDGET.maxActive);
+    this.#pulse = this.add.image(0, 0, "__DEFAULT").setDepth(1.4).setVisible(false);
     this.#colliders = new ColliderOverlay(this, this.#options.collisionRadii);
     this.#warming = true;
     this.#listenToBrowser();
@@ -109,18 +116,22 @@ export class StageScene extends Scene {
       this.#options.shell.finishLoading();
     }
 
-    const step = this.#options.shell.advance(delta);
+    const shell = this.#options.shell;
+    const step = shell.advance(this.#impact.advance(delta, shell.lifecycle.state));
     if (!step.ok) {
       this.#halt("Core error", step.errors.map((error) => `${error.code}: ${error.message}`));
       return;
     }
     if (step.stageChanged) {
+      this.#impact.clear();
       this.#sparks.clear();
       this.#attraction.clear();
     }
     // 撃破された敵の位置は、同期で view を片付ける前に直前の描画から引く。
     this.#sparks.update(step.lifecycle.state === "paused" ? 0 : delta, step.events, (id) => views.positionOf(id));
     this.#sparkViews?.render(this.#sparks.active);
+    this.#impact.observe(step.lifecycle.state, step.events, step.frame?.state.entities.find((entity) => entity.kind === "player")?.position);
+    this.#renderImpact();
     // tick が進まず（高 refresh rate の display や pause 中）、lifecycle も debug overlay も変わらない render frame は、描き直すものが
     // ないので同期も HUD の更新もしない。lifecycle が変わった frame は、点滅を止めて自機を出すためにも同期する。
     const stateChanged = step.stageChanged || step.ticks > 0;
@@ -141,6 +152,8 @@ export class StageScene extends Scene {
     if (stateChanged || lifecycleChanged) {
       const exhausted = views.sync(entities, {
         showPlayerHitbox: step.latestInput?.held.includes("focus") ?? false,
+        affinity: step.frame?.state.features?.affinity,
+        guarded: (step.frame?.state.features?.bombInvincibleTicksRemaining ?? 0) > 0,
         playerVisible: isPlayerVisible(step.lifecycle.state, step.frame?.state.player.invincibleTicksRemaining ?? 0),
       });
       if (exhausted) {
@@ -150,9 +163,23 @@ export class StageScene extends Scene {
       }
     }
     if (stateChanged || lifecycleChanged || debugOverlayChanged) {
-      this.#options.hud.render(buildHudView(step.lifecycle.state, step.frame));
+      this.#options.hud.render(buildHudView(step.lifecycle.state, step.frame, step.replay));
       this.#options.hud.setDebugLines(step.debugOverlay ? this.#debugLines(step) : []);
     }
+  }
+
+  #renderImpact(): void {
+    const { x, y } = this.#impact.offset;
+    this.cameras.main.centerOn(PLAYFIELD_WIDTH / 2 + x, PLAYFIELD_HEIGHT / 2 + y);
+    const pulse = this.#impact.pulse;
+    const texture = pulse && this.#textures.get(pulse.id);
+    if (!pulse || !texture) {
+      this.#pulse?.setVisible(false);
+      return;
+    }
+    const diameter = this.#impact.reducedMotion ? 64 : 36 + 960 * pulse.progress;
+    this.#pulse?.setTexture(texture).setDisplaySize(diameter, diameter).setPosition(pulse.origin.x, pulse.origin.y)
+      .setVisible(true).setAlpha(1 - pulse.progress);
   }
 
   #debugLines(step: Extract<GameShellStep, { ok: true }>): readonly string[] {

@@ -2,6 +2,12 @@
 id: player.example
 version: 1
 asset: player.example
+# ボムを装備しない自機は definition を null にする。
+bomb:
+  definition: bomb.example
+# 選択した属性規則の 2 種を切替順に並べ、どちらから始めるかを決める。
+initialAffinity: blue
+availableAffinities: [blue, red]
 movement:
   # 1 tick に動く px。focusSpeed は focus の action（sample app では Shift）を押している間の速さ。
   speed: 4

@@ -5,9 +5,11 @@
  * 独立した小さなモジュールに置く。
  */
 export type CoreErrorCode =
+  | "affinity.notFound"
   | "asset.duplicate"
   | "asset.invalidKey"
   | "asset.notFound"
+  | "bomb.notFound"
   | "bullet.notFound"
   | "definition.invalidConstraint"
   | "definition.invalidShape"
@@ -35,6 +37,12 @@ export type CoreErrorCode =
   | "prng.invalidState"
   | "replay.metadataInvalid"
   | "replay.incompatible"
+  | "replay.invalidInputs"
+  | "replay.truncated"
+  | "replay.extraInputs"
+  | "replay.ended"
+  | "replay.invalidCheckpoint"
+  | "rank.notFound"
   | "schema.unsupportedVersion"
   | "state.contentMismatch"
   | "state.coreVersionMismatch"

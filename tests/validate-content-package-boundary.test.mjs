@@ -135,7 +135,15 @@ test("keeps Core and validate-content package dependencies pointing in the allow
   // validate-content は Core の root export と、検証に登録する optional feature の package entry だけを使う。
   await assertSourceImports(
     packageRoot,
-    ["@danmaku-kit/core", "@danmaku-kit/core/features/graze", "@danmaku-kit/core/features/pickup", "yaml", "node:"],
+    [
+      "@danmaku-kit/core",
+      "@danmaku-kit/core/features/affinity",
+      "@danmaku-kit/core/features/bomb",
+      "@danmaku-kit/core/features/graze",
+      "@danmaku-kit/core/features/pickup",
+      "@danmaku-kit/core/features/rank",
+      "yaml", "node:",
+    ],
     validateContentDependencies,
   );
 });

@@ -46,7 +46,7 @@ test("maps Core reference errors to the structured source and referrer id", () =
 
 test("maps feature and schema errors to their stable diagnostic kinds", () => {
   const minimum = createMinimumDefinition();
-  const featureDefinition = { ...minimum, enabledFeatures: ["bomb"] as const };
+  const featureDefinition = { ...minimum, enabledFeatures: ["advancedScoring"] as const };
   const schemaDefinition = { ...minimum, schemaVersion: "2" };
 
   const feature = validateContentDefinition(featureDefinition, sourceIndexStub());

@@ -83,6 +83,7 @@ test("reloads the page when the content needs other sprites, radii, pools or ass
   };
   const [firstStep] = current.definition.content.stages[0]!.timeline;
 
+  assert.match(reasonOf({ ...current.definition, enabledFeatures: ["pickup", "graze"] }), /key bindings/);
   assert.match(reasonOf(edit(current.definition, (content) => ({
     enemies: content.enemies.map((enemy) => ({ ...enemy, asset: "enemy.scout" })),
   }))), /needs other sprites/);

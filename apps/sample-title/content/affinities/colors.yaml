@@ -1,0 +1,13 @@
+id: affinity.colors
+version: 1
+values: [blue, red]
+rules:
+  same:
+    playerBulletVsEnemy: normal
+    enemyBulletVsPlayer: absorb
+  opposite:
+    playerBulletVsEnemy: damage_bonus
+    enemyBulletVsPlayer: damage
+  switch:
+    cooldownTicks: 8
+    keepsShotBuffer: true

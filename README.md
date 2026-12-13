@@ -6,8 +6,10 @@
 最初の設計書は [docs/design.md](docs/design.md) にあります。実装順序は
 [docs/implementation-plan.md](docs/implementation-plan.md) で管理します。
 
-現在は [Phase 3（プレイフィール）](docs/implementation-plan.md#phase-3-タスク分割プレイフィール) に入り、最初の機能としてグレイズを追加した。
-敵弾が自機の当たり判定のすぐ外を通ると、同じ弾につき 1 回、画面上部の `GRAZE` が増える。無敵中は数えず、得点は変わらない。
+[Phase 3（プレイフィール）](docs/implementation-plan.md#phase-3-タスク分割プレイフィール) の 3-8 まで実装した。
+サンプルでは、敵弾をかすめると `GRAZE` が増える。自機と同じ色の弾は接触すると吸収し、逆の色の敵にはショットが 2 倍効く。
+ボムは敵弾を消し、敵全体にダメージを与える。得点、被弾、ボム使用によって `RANK` が変化し、その後に登場する敵の弾速と発射間隔に反映される。
+[リプレイ](docs/replay.md) は直近に終了した 1 プレイをページ内に記録する。再読み込みすると消える。
 
 Phase 2B（Authoring / content expansion）まで完了した。ブラウザで sample stage 1 を clear まで遊べ、content を YAML で書いて
 validate-content の診断と docs（[examples](docs/content-authoring/examples/README.md)、[error guide](docs/content-authoring/error-guide.md)、
@@ -51,8 +53,11 @@ sample app の操作:
 | 移動 | 矢印 key |
 | 低速移動（当たり判定を表示） | Shift |
 | shot | Z |
-| 開始 / title へ戻る | Enter、Space |
-| pause | P、Esc |
+| ボム（3 個、押した瞬間に使用） | X |
+| 青と赤の属性を切り替える | C |
+| 最新のリプレイを再生（タイトル・結果画面） | V |
+| 開始 / 再生中や結果画面からタイトルへ戻る | Enter、Space |
+| 一時停止 / 再開（リプレイも共通） | P、Esc |
 | debug overlay（collider と debug HUD） | Backquote、F3（dev server では最初から表示） |
 
 URL に `?seed=<文字列>` を付けると、毎回その seed で stage を始める（debug HUD に seed が出る）。`?difficulty=<difficulty>` は stage が持つ difficulty を選ぶ（持たなければ最初の difficulty）。

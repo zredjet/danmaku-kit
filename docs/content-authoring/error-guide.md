@@ -57,7 +57,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `content.unknownEntry`
 
 - 重要度: error
-- 原因: content root に collection の directory（`players`、`player-shots`、`bullets`、`enemies`、`paths`、`patterns`、`pickups`、`stages`）と `assets` 以外の file や directory がある。
+- 原因: content root に collection の directory（`players`、`player-shots`、`bullets`、`enemies`、`paths`、`patterns`、`bombs`、`affinities`、`rank`、`pickups`、`stages`）と `assets` 以外の file や directory がある。
 - 直し方: 名前の綴りを直すか、content 以外の file を content root の外へ移す。
 - schema path: `content`
 
@@ -126,7 +126,10 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
   hp: 10   # 正しい
   ```
 
-- schema path: message の field（`content.enemies[0].hp`、`content.players[<index>].graze`、その下の `radius` や `oncePerBullet` など）
+- ボムを有効にしたら全自機に `bomb.definition` を指定する。所持しない場合は `null` にする。`inventory.initialBombs` は 0 以上、`cost` は 1 以上で、いずれも `maxBombs` 以下の整数にする。`invincibleTicks` は 1 以上の整数、補充は `refill.type: none` を指定する。弾消しの `scorePerBullet` は同時に 2,000 発を消しても安全な整数の範囲に収まるよう、0 以上 4,503,599,627,370 以下の整数にする。
+- 属性を有効にしたら `defaultAffinityRulesId` を選び、規則の `values` と自機の `availableAffinities` に `none` 以外の異なる 2 種を指定する。属性名は空白以外の文字を含み、UTF-8 で 8,192 バイト以内にする。`initialAffinity` はそのどちらかにする。敵と敵弾には `none` も使える。`cooldownTicks` は 1 以上の整数にする。
+- rank を有効にしたら `defaultRankRuleId` を選び、規則を `0.1 <= min <= initial <= max <= 10`、`enabled: true`、`appliesTo.enemyHp: false` にする。
+- schema path: message の field（`content.enemies[0].hp`、`content.players[<index>].graze`、`content.features.bombs[<index>].effects[<index>].type`、`content.features.affinities[<index>].values`、`content.features.rankRules[<index>].initial` など）
 
 ### `definition.unknownField`
 
@@ -140,13 +143,14 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 - 重要度: error
 - 原因: 形は正しいが、組み合わせの条件を満たさない。pattern の `loop` の戻り先から `loop` までに `wait` がない（同じ tick で無限に回る）、`repeat` を展開した命令の数が上限を超える、1 tick に撃つ弾の数が敵弾の active 上限を超える（difficulty ごとに数え、超えた difficulty が message に出る）、stage の同じ tick に出る敵が spawn の tick に撃つ弾や実行する命令の合計が上限を超える（spawn の tick の run は敵が倒される前に必ず実行されるため。schema path は `content.stages[<index>].timeline`）、`fireOnSpawn` の位置が有限にならない、など。
 - 直し方: `loop` の範囲に `wait` を入れる、`repeat` の `count` や 1 回の `fire` の弾数（`fan` / `radial` の `count` と `stream` の `count` の積）を減らす。同じ tick に出す敵の合計なら、spawn の tick をずらすか、最初の発射の前に `wait` を置く。
-- schema path: message の field（`content.patterns[0].steps` など）
+- ボムは同じ `type` の効果を複数指定しない。自機の `availableAffinities` は選択した規則の `values` に合わせ、`initialAffinity` を含める。
+- schema path: message の field（`content.patterns[0].steps`、`content.features.bombs[<index>].effects[<index>].type`、`content.players[<index>].availableAffinities[<index>]` など）
 
 ### `id.invalidNamespace`
 
 - 重要度: error
 - 原因: id が collection の namespace で始まっていない（enemy の id は `enemy.` で始める）、namespace の後に使えない文字がある、128 文字を超える。参照の値が参照先の namespace の id の形でない場合も出る。
-- 直し方: id を `player.`、`playerShot.`、`bullet.`、`enemy.`、`path.`、`pattern.`、`pickup.`、`stage.` の namespace で始め、namespace の後は英数字で始まる英数字、`.`、`_`、`-` にする（`..` は使えない。全体で 128 文字まで）。
+- 直し方: id を `player.`、`playerShot.`、`bullet.`、`enemy.`、`path.`、`pattern.`、`pickup.`、`bomb.`、`affinity.`、`rank.`、`stage.` の namespace で始め、namespace の後は英数字で始まる英数字、`.`、`_`、`-` にする（`..` は使えない。全体で 128 文字まで）。
 - schema path: `content.<collection>[<index>].id` か参照の field
 
 ### `id.duplicate`
@@ -193,12 +197,26 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 
 ## 参照（Core）
 
+### `affinity.notFound`
+
+- 重要度: error
+- 原因: `defaultAffinityRulesId` が定義済みの属性規則を指していない。
+- 直し方: `affinities/` に規則を追加するか、選択する id をファイル内の `affinity.` で始まる id に合わせる。
+- schema path: `defaultAffinityRulesId`
+
 ### `asset.notFound`
 
 - 重要度: error
 - 原因: definition の `asset` が manifest にない key を指している。
 - 直し方: manifest に key を足すか、`asset` の綴りを直す。
 - schema path: `content.<collection>[<index>].asset`
+
+### `bomb.notFound`
+
+- 重要度: error
+- 原因: 自機の `bomb.definition` が定義済みのボムを指していない。
+- 直し方: `bombs/` にボムを追加するか、装備するボムの id を直す。装備しないなら `definition: null` を指定する。
+- schema path: `content.players[<index>].bomb.definition`
 
 ### `bullet.notFound`
 
@@ -249,13 +267,20 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 - 直し方: `player-shots/` に player shot を足すか、id の綴りを直す。
 - schema path: `content.players[<index>].shot.definition`
 
+### `rank.notFound`
+
+- 重要度: error
+- 原因: `defaultRankRuleId` が定義済みの rank 規則を指していない。
+- 直し方: `rank/` に規則を追加するか、選択する id をファイル内の `rank.` で始まる id に合わせる。
+- schema path: `defaultRankRuleId`
+
 ## optional feature（Core）
 
 ### `feature.unknown`
 
 - 重要度: error
 - 原因: `enabledFeatures` に Core の知らない feature の名前がある。
-- 直し方: 綴りを直す。Core が知る名前は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`advancedScoring` で、今 module があるのは `graze` と `pickup`（他は予約した名前で、`feature.unsupported` になる）。
+- 直し方: 綴りを直す。Core が知る名前は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`advancedScoring` で、`advancedScoring` は予約した名前（`feature.unsupported` になる）。
 - schema path: `enabledFeatures`
 
 ### `feature.duplicate`
@@ -268,23 +293,23 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `feature.unsupported`
 
 - 重要度: error
-- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。validate-content は `graze` と `pickup` を登録している。`bomb`、`affinity`、`rank`、`advancedScoring` は名前だけ予約していて module がまだない。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
-- 直し方: module のない feature は `enabledFeatures` から外す。`graze` や `pickup` を使うなら、runtime で対応する module を登録する（sample title は `src/main.ts` で `grazeFeature` と `pickupFeature` を渡す）。
+- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。validate-content は `bomb`、`graze`、`affinity`、`rank`、`pickup` を登録している。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
+- 直し方: module のない feature は `enabledFeatures` から外す。利用する機能の module を sample title の `src/main.ts` と同じように runtime で登録する。
 - schema path: `enabledFeatures`
 
 ### `feature.disabled`
 
 - 重要度: error
-- 原因: `enabledFeatures` にない feature の field を使った。自機の `graze` には `graze`、敵の `drops` には `pickup` が必要になる。
+- 原因: `enabledFeatures` にない feature の field を使った。自機の `graze` には `graze`、敵の `drops` には `pickup`、自機の `bomb` と rank 規則の `modifiers.bombUse` には `bomb` が必要になる。属性を無効にしたときも、敵と敵弾の `affinity: none` は使える。
 - 直し方: feature を `enabledFeatures` に入れるか、field を消す。
-- schema path: feature の field（`content.players[<index>].graze`、`content.enemies[<index>].drops`）
+- schema path: feature の field（`defaultAffinityRulesId`、`defaultRankRuleId`、`content.players[<index>].graze`、`content.enemies[<index>].drops`、`content.features.rankRules[<index>].modifiers.bombUse` など）
 
 ### `feature.disabledContent`
 
 - 重要度: warning
-- 原因: `enabledFeatures` にない feature の collection（`pickups/` など）に definition がある。読み込むだけで使わない。
-- 直し方: feature を使うなら `enabledFeatures` に入れる。使わないなら directory を消す。
-- schema path: `content.features.<collection>`
+- 原因: `enabledFeatures` にない feature の collection（`pickups/` など）に definition があるか、`bomb` を無効にした状態で敵弾に `clearOnBomb` を指定した。読み込むだけで使わない。
+- 直し方: feature を使うなら `enabledFeatures` に入れる。使わないなら不要な定義や `clearOnBomb` を外す。
+- schema path: `content.features.<collection>`、`content.bullets[<index>].clearOnBomb`
 
 ## pattern の意味（Core の warning）
 
@@ -457,28 +482,63 @@ content を直すより、Core を呼ぶ側（runtime、tool、test）の引数�
 - 原因: state の `prngState` を乱数が受け付けない。
 - 直し方: `serialize()` の結果の `prngState` を書き換えずに渡す。
 
-## リプレイの互換性
+## リプレイの再生と再開
 
 ### `replay.metadataInvalid`
 
 - 重要度: error
 - 原因: 記録の項目が過不足しているか、バージョン、開始条件、機能の並びが不正。
-- 直し方: 再生記録の形式に合わせ、Core のバージョンは SemVer、機能の順序は `serialize()` の値を使う。
-- schema path: `ReplayMetadata`
+- 直し方: [再生記録](../replay.md)の形式に合わせ、Core のバージョンは SemVer、機能の順序は `serialize()` の値を使う。
+- schema path: `ReplayPlayback.metadata`
 
 ### `replay.incompatible`
 
 - 重要度: error
 - 原因: Core のメジャーバージョン、schema、content、入力形式、有効な機能のどれかが記録時と異なる。
 - 直し方: 記録に対応する Core と content を読み込んで再生する。
-- schema path: `ReplayMetadata`
+- schema path: `ReplayPlayback.metadata`
 
 ### `replay.coreVersionMismatch`
 
 - 重要度: warning
 - 原因: Core のメジャーバージョンは同じだが、バージョン全体は一致しない。
 - 直し方: 再生は続行できる。挙動が異なる場合は記録時と同じ Core を使う。
-- schema path: `ReplayMetadata.coreVersion`
+- schema path: `ReplayPlayback.metadata.coreVersion`
+
+### `replay.invalidInputs`
+
+- 重要度: error
+- 原因: 入力の配列に穴があるか、tick の番号、軸、操作のいずれかが不正。
+- 直し方: tick 0 から連続して、Core が受け付けた `InputFrame` だけを記録する。無入力の tick も含める。
+- schema path: `ReplayPlayback.inputs`
+
+### `replay.truncated`
+
+- 重要度: error
+- 原因: 入力が空か、ステージの終了前に記録が途切れた。
+- 直し方: クリアまたはゲームオーバーの tick まで含む記録を使う。
+- schema path: `ReplayPlayback.inputs`
+
+### `replay.extraInputs`
+
+- 重要度: error
+- 原因: ステージの終了後にも入力が残っている。
+- 直し方: 再生条件を確認し、結果画面の操作や別ステージの入力は記録から除く。
+- schema path: `ReplayPlayback.inputs`
+
+### `replay.ended`
+
+- 重要度: error
+- 原因: 再生完了後に `tick()` を呼んだ。
+- 直し方: `replayFinished` が true の frame を表示したら再生を止める。繰り返す場合は新しく再生を開始する。
+- schema path: 該当なし（`ReplaySession.tick()` の呼び出し）
+
+### `replay.invalidCheckpoint`
+
+- 重要度: error
+- 原因: 保存した再生位置が範囲外か、その位置のステージの状態が記録と一致しない。
+- 直し方: 同じリプレイの `ReplaySession.serialize()` の結果を編集せず渡す。
+- schema path: `SerializedReplayPlaybackState`
 
 ## tool error（validate-content）
 

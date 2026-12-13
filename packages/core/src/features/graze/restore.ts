@@ -32,7 +32,8 @@ export function restoreGrazeState(payload: SerializedJsonValue, context: Feature
   }
   // 被弾直後と無傷のときは直近の判定が有効。無敵が 0 に戻った tick は snapshot だけでは区別できない。
   const life = context.player.life;
-  const wasVulnerable = player.lives === life.initialLives || player.invincibleTicksRemaining === life.invincibleTicksAfterHit;
+  const wasVulnerable = !context.protectedLastTick
+    && (player.lives === life.initialLives || player.invincibleTicksRemaining === life.invincibleTicksAfterHit);
   const invincibleTicks = player.invincibleTicksRemaining > 0 ? life.invincibleTicksAfterHit - player.invincibleTicksRemaining : 0;
   const tracked = new Set(bulletIds);
   let requiredCount = 0;

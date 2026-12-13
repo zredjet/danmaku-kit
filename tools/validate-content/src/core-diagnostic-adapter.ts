@@ -4,8 +4,11 @@ import {
   type CoreWarning,
   type GameDefinition,
 } from "@danmaku-kit/core";
+import { affinityFeature } from "@danmaku-kit/core/features/affinity";
+import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
+import { rankFeature } from "@danmaku-kit/core/features/rank";
 
 import type { ContentSourceIndex } from "./content-source-index.ts";
 import { freezeCoreSchemaDiagnostic } from "./diagnostic-factory.ts";
@@ -17,7 +20,9 @@ import type {
 } from "./types.ts";
 
 const REFERENCE_ERROR_CODES = new Set<string>([
+  "affinity.notFound",
   "asset.notFound",
+  "bomb.notFound",
   "bullet.notFound",
   "enemy.notFound",
   "path.notFound",
@@ -25,6 +30,7 @@ const REFERENCE_ERROR_CODES = new Set<string>([
   "pickup.notFound",
   "player.defaultNotFound",
   "playerShot.notFound",
+  "rank.notFound",
 ]);
 
 /**
@@ -36,8 +42,10 @@ export function validateContentDefinition(
   sourceIndex: ContentSourceIndex,
 ): readonly ValidationContentDiagnostic[] {
   // validate-content は Core の持つ optional feature をすべて登録し、`enabledFeatures` で有効にした feature の content を検証する。
-  const result = createDanmakuCore({ coreVersion: "validate-content", features: [grazeFeature, pickupFeature] })
-    .load(definition as GameDefinition);
+  const result = createDanmakuCore({
+    coreVersion: "validate-content",
+    features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature],
+  }).load(definition as GameDefinition);
   if (!result.ok) {
     return Object.freeze(result.errors.map((error) => mapCoreError(error, sourceIndex)));
   }
@@ -134,6 +142,9 @@ function inferSchemaPath(code: string, message: string): string {
     case "feature.duplicate":
     case "feature.unknown":
     case "feature.unsupported": return "enabledFeatures";
+    case "affinity.notFound": return "defaultAffinityRulesId";
+    case "bomb.notFound": return "player.bomb.definition";
+    case "rank.notFound": return "defaultRankRuleId";
     case "pickup.notFound": return "enemy.drops[].pickup";
     case "player.defaultNotFound": return "defaultPlayerId";
     case "playerShot.notFound": return "player.shot.definition";

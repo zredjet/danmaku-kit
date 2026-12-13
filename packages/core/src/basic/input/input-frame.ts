@@ -1,8 +1,8 @@
 /** gameplay simulation が直接読む action ID。UI 操作とは分離する。 */
-export type GameplayActionId = "shot" | "focus";
+export type GameplayActionId = "shot" | "focus" | "bomb" | "switchAffinity";
 
 /** gameplay action を canonical に並べる順序。replay 入力の差分比較にも使う。 */
-export const GAMEPLAY_ACTION_ORDER: readonly GameplayActionId[] = ["shot", "focus"];
+export const GAMEPLAY_ACTION_ORDER: readonly GameplayActionId[] = ["shot", "focus", "bomb", "switchAffinity"];
 
 /**
  * 1 fixed tick 分の入力 snapshot。

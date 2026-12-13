@@ -19,7 +19,7 @@ const REPLAY_METADATA_FIELDS = Object.freeze([
 const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
-/** replay 比較の前提を満たさない理由。public `CoreErrorCode` を増やさない test-only code を使う。 */
+/** 再生と headless trace の比較で共通の、互換性の診断。 */
 export type ReplayComparisonDiagnostic = Readonly<{
   code: "replay.metadataInvalid" | "replay.incompatible" | "replay.coreVersionMismatch" | "replay.traceInvalid";
   severity: "error" | "warning";
@@ -208,6 +208,9 @@ function findEnabledFeaturesError(value: unknown): string | null {
   }
   let previousIndex = -1;
   for (const feature of value) {
+    if (typeof feature !== "string") {
+      return "enabledFeatures must contain feature names";
+    }
     const index = KNOWN_ENABLED_FEATURES.indexOf(feature as EnabledFeature);
     if (index < 0) {
       return `enabledFeatures contains an unknown feature: ${String(feature)}`;

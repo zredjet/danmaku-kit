@@ -87,11 +87,11 @@ test("rejects unknown feature collections and a content.features that is not an 
     ...definition,
     content: { ...definition.content, features },
   } as unknown as GameDefinition);
-  const unknown = withFeatures({ bombs: [] });
+  const unknown = withFeatures({ scoringRules: [] });
   const notObject = withFeatures([]);
 
   assert.deepEqual(!unknown.ok && unknown.errors.map((error) => [error.code, error.message]), [
-    ["definition.unknownField", "Unknown field at content.features.bombs"],
+    ["definition.unknownField", "Unknown field at content.features.scoringRules"],
   ]);
   assert.deepEqual(!notObject.ok && notObject.errors.map((error) => [error.code, error.message]), [
     ["definition.invalidShape", "content.features must be an object"],

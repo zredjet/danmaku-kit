@@ -86,7 +86,7 @@ export function recordReplayTraceForTest(
     if (checkpoints.at(-1)!.status === "error") {
       break;
     }
-    const inputFrame = parseRecordedInput(rawInput);
+    const inputFrame = parseRecordedInput(rawInput, serialized.value.enabledFeatures);
     const frame = session.tick(rawInput as InputFrame);
     checkpoints.push(frame.ok
       ? captureCheckpoint(session, frameTick + 1, frameTick, inputFrame, frame.value.events)
@@ -129,11 +129,11 @@ function errorCheckpoint(
 }
 
 /** Core と同じ正規化で input を記録する。parse できない入力は `tick()` の error と一緒に null で残す。 */
-function parseRecordedInput(rawInput: unknown): InputFrame | null {
+function parseRecordedInput(rawInput: unknown, enabled: ReplayMetadata["enabledFeatures"]): InputFrame | null {
   const plainInput = deepFreezePlainData(rawInput);
   if (plainInput === null) {
     return null;
   }
-  const parsed = parseInputFrame(plainInput);
+  const parsed = parseInputFrame(plainInput, enabled);
   return parsed.ok ? parsed.value : null;
 }

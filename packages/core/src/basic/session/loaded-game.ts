@@ -8,6 +8,7 @@ import { deepFreezePlainData } from "../shared/immutable.ts";
 import { createActiveStageSessionTestingHooks } from "../instrumentation/stage-session-testing-hooks.ts";
 import type { StageSessionTestingHookOptions } from "../instrumentation/stage-session-testing-hooks.ts";
 import { coreError, okResult } from "../result.ts";
+import { startPlayback } from "../replay/playback.ts";
 import type { CoreResult } from "../result.ts";
 import {
   SERIALIZED_INPUT_FORMAT_VERSION,
@@ -36,7 +37,13 @@ export function createLoadedGame(
   testingHooks: StageSessionTestingHookOptions,
   features: readonly LoadedFeature[],
 ): LoadedGame {
-  return Object.freeze({
+  const game: LoadedGame = Object.freeze({
+    createReplayPlayback(replay) {
+      return startPlayback(game, content.definition, coreVersion, replay);
+    },
+    restoreReplayPlayback(replay, state) {
+      return startPlayback(game, content.definition, coreVersion, replay, { state });
+    },
     restore(rawState) {
       const restoredState = restoreStageState(rawState, content, coreVersion, features);
       if (!restoredState.ok) {
@@ -123,6 +130,7 @@ export function createLoadedGame(
       }));
     },
   });
+  return game;
 }
 
 /**

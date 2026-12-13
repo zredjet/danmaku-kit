@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 
 import {
   createDanmakuCore,
+  type AffinityRules,
+  type BombDefinition,
+  type BombEffect,
   type BulletDefinition,
   type ContentRegistry,
   type EnemyDefinition,
@@ -17,10 +20,14 @@ import {
   type PickupDefinition,
   type PlayerDefinition,
   type PlayerShotDefinition,
+  type RankRule,
   type StageDefinition,
 } from "@danmaku-kit/core";
+import { affinityFeature } from "@danmaku-kit/core/features/affinity";
+import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
+import { rankFeature } from "@danmaku-kit/core/features/rank";
 import { formatValidateContentHuman, loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 
 // content 制作者向けの minimal YAML examples（design 19 / 21.6、Phase 2B-11）を validate-content に通し、docs の例と schema の
@@ -46,7 +53,8 @@ const COLLECTIONS = {
   paths: true,
   features: true,
 } as const satisfies ShownKeys<ContentRegistry>;
-const FEATURE_COLLECTIONS = { pickups: true } as const satisfies ShownKeys<FeatureContentRegistry>;
+const FEATURE_COLLECTIONS = { bombs: true, affinities: true, rankRules: true, pickups: true } as const satisfies ShownKeys<FeatureContentRegistry>;
+const BOMB_EFFECTS = { clearBullets: true, damageEnemies: true, emitEvent: true } satisfies Record<BombEffect["type"], true>;
 const DEFINITION_KEYS = {
   players: {
     id: true,
@@ -54,13 +62,27 @@ const DEFINITION_KEYS = {
     asset: true,
     movement: true,
     collision: true,
+    bomb: true,
     graze: true,
+    initialAffinity: true,
+    availableAffinities: true,
     life: true,
     shot: true,
   } satisfies ShownKeys<PlayerDefinition>,
   stages: { id: true, version: true, difficulties: true, timeline: true } satisfies ShownKeys<StageDefinition>,
-  enemies: { id: true, version: true, asset: true, collision: true, hp: true, score: true, drops: true } satisfies ShownKeys<EnemyDefinition>,
-  bullets: { id: true, version: true, asset: true, collision: true } satisfies ShownKeys<BulletDefinition>,
+  enemies: {
+    id: true, version: true, asset: true, collision: true, hp: true, score: true, affinity: true, drops: true,
+  } satisfies ShownKeys<EnemyDefinition>,
+  bullets: {
+    id: true, version: true, asset: true, collision: true, affinity: true, clearOnBomb: true,
+  } satisfies ShownKeys<BulletDefinition>,
+  bombs: {
+    id: true, version: true, asset: true, cost: true, inventory: true, invincibleTicks: true, effects: true,
+  } satisfies ShownKeys<BombDefinition>,
+  affinities: { id: true, version: true, values: true, rules: true } satisfies ShownKeys<AffinityRules>,
+  rankRules: {
+    id: true, version: true, enabled: true, initial: true, min: true, max: true, modifiers: true, appliesTo: true,
+  } satisfies ShownKeys<RankRule>,
   playerShots: {
     id: true,
     version: true,
@@ -152,10 +174,14 @@ test("shows every content collection and every field of the definitions", async 
 
   assert.deepEqual(unshownKeys(COLLECTIONS, [content]), []);
   assert.deepEqual(unshownKeys(FEATURE_COLLECTIONS, [features]), []);
-  assert.deepEqual(definition.enabledFeatures, ["graze", "pickup"]);
+  assert.deepEqual(definition.enabledFeatures, ["bomb", "graze", "affinity", "rank", "pickup"]);
+  assert.deepEqual(new Set(features.bombs?.flatMap((bomb) => bomb.effects.map((effect) => effect.type))), new Set(Object.keys(BOMB_EFFECTS)));
   assert.ok(Object.keys(assetManifest.assets).length > 0);
   const collections: Readonly<Record<keyof typeof DEFINITION_KEYS, readonly object[]>> = {
     ...content,
+    bombs: features.bombs ?? [],
+    affinities: features.affinities ?? [],
+    rankRules: features.rankRules ?? [],
     pickups: features.pickups ?? [],
   };
   for (const [collection, keys] of Object.entries(DEFINITION_KEYS)) {
@@ -190,7 +216,9 @@ test("clears every stage of every difficulty without input when the player survi
       players: definition.content.players.map((player) => ({ ...player, life: { ...player.life, initialLives: CLEAR_TICK_LIMIT } })),
     },
   };
-  const loaded = createDanmakuCore({ features: [grazeFeature, pickupFeature] }).load(survivor);
+  const loaded = createDanmakuCore({
+    features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature],
+  }).load(survivor);
   assert.ok(loaded.ok, JSON.stringify(loaded.ok ? null : loaded.errors));
 
   for (const stage of definition.content.stages) {

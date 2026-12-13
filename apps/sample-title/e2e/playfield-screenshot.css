@@ -1,5 +1,6 @@
-/* playfield の screenshot（e2e/preview-regression.spec.ts）で、重なり得る Preview の panel、debug HUD、状態の見出しを隠す。 */
+/* playfield の screenshot では、別途 DOM で検査する操作・rank 行も Preview の panel と同じく隠す。 */
 .preview-panel,
+.hud-status,
 .hud-debug,
 .hud-banner {
   visibility: hidden !important;

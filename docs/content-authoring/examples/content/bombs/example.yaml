@@ -1,0 +1,23 @@
+id: bomb.example
+version: 1
+asset: fx.bomb.example
+# 使用時に cost 個を消費する。initialBombs と cost は maxBombs 以下にする。
+cost: 1
+inventory:
+  initialBombs: 3
+  maxBombs: 3
+  refill:
+    type: none
+# 発動した tick を含む無敵の長さ。
+invincibleTicks: 90
+# 各効果は 1 回まで。画面内の敵弾を消し、消した数に応じて加点し、敵にダメージを与える。
+effects:
+  - type: clearBullets
+    target: enemyBullet
+    radius: fullScreen
+    scorePerBullet: 10
+  - type: damageEnemies
+    damage: 30
+    radius: fullScreen
+  - type: emitEvent
+    event: bombUsed

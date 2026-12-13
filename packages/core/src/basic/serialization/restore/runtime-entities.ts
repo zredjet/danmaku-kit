@@ -1,3 +1,4 @@
+import type { SpawnModifiers } from "../../shared/pattern-modifiers.ts";
 import type { LoadedContentIndex } from "../../content/content-index.ts";
 import { MAX_ACTIVE_ENEMY_BULLETS } from "../../content/runtime-budgets.ts";
 import type { StageDefinition } from "../../content/types.ts";
@@ -62,8 +63,9 @@ export function validateRestoreRuntimeEntities(
   stage: StageDefinition,
   timelineCursor: number,
   featureAllocations: number,
+  modifiers: readonly SpawnModifiers[] | undefined,
 ): CoreResult<ValidatedRestoreRuntimeEntities> {
-  const spawnBudget = createRestoreSpawnBudget(stage, timelineCursor, content, state.expectedTick, state.difficulty);
+  const spawnBudget = createRestoreSpawnBudget(stage, timelineCursor, content, state.expectedTick, state.difficulty, modifiers);
   if (!spawnBudget.ok) {
     return spawnBudget;
   }

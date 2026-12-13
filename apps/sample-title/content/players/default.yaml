@@ -9,6 +9,10 @@ collision:
 graze:
   radius: 12
   oncePerBullet: true
+bomb:
+  definition: bomb.default
+initialAffinity: blue
+availableAffinities: [blue, red]
 life:
   initialLives: 3
   invincibleTicksAfterHit: 120

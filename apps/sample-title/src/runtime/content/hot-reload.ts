@@ -1,6 +1,7 @@
 import type { DanmakuCore, GameDefinition } from "@danmaku-kit/core";
 
 import type { AssetManifest } from "../assets/asset-manifest.ts";
+import { keyBindingsFor } from "../input/key-bindings.ts";
 import type { GameShellContent } from "../lifecycle/game-shell.ts";
 import { selectStartStage } from "../lifecycle/stage-difficulty.ts";
 import { collectCollisionRadii } from "../view/collision-radii.ts";
@@ -61,6 +62,9 @@ export function decideHotReload(update: ContentUpdate, context: HotReloadContext
 }
 
 function decideContentReload(definition: GameDefinition, context: HotReloadContext): HotReloadAction {
+  if (!sameCanonicalJson(keyBindingsFor(definition), keyBindingsFor(context.definition))) {
+    return reloadPage("the enabled features changed the key bindings");
+  }
   if (!sameCanonicalJson([...collectDefinitionAssets(definition)], [...collectDefinitionAssets(context.definition)])) {
     return reloadPage("the content change needs other sprites");
   }

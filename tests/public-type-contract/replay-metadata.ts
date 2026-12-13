@@ -1,6 +1,9 @@
 // ReplayMetadata の exact field set、readonly 性、互換性 field の型を固定する。
 
-import type { Difficulty, EnabledFeature, PlayerId, ReplayMetadata, StageId } from "@danmaku-kit/core";
+import type {
+  Difficulty, EnabledFeature, GameFrame, InputFrame, PlayerId, ReplayFrame, ReplayMetadata,
+  ReplayPlayback, SerializedGameState, SerializedReplayPlaybackState, StageId,
+} from "@danmaku-kit/core";
 import type { AssertTrue, IsExactly } from "../support/type-assertions.ts";
 
 type ExpectedReplayMetadata = Readonly<{
@@ -16,6 +19,9 @@ type ExpectedReplayMetadata = Readonly<{
 }>;
 
 type ReplayMetadataContractAssertions = readonly [
+  AssertTrue<IsExactly<ReplayPlayback, Readonly<{ metadata: ReplayMetadata; inputs: readonly InputFrame[] }>>>,
+  AssertTrue<IsExactly<ReplayFrame, GameFrame & Readonly<{ replayFinished: boolean }>>>,
+  AssertTrue<IsExactly<SerializedReplayPlaybackState, SerializedGameState & Readonly<{ replayCursor: number }>>>,
   AssertTrue<IsExactly<ReplayMetadata, ExpectedReplayMetadata>>,
   AssertTrue<IsExactly<ReplayMetadata["coreVersion"], string>>,
   AssertTrue<IsExactly<ReplayMetadata["schemaVersion"], string>>,

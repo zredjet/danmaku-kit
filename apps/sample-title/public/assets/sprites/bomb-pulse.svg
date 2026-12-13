@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="shock">
+      <stop offset="0.7" stop-color="#93c5fd" stop-opacity="0"/>
+      <stop offset="1" stop-color="#a5f3fc" stop-opacity="0.4"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="125" fill="url(#shock)" stroke="#cffafe" stroke-width="2"/>
+  <circle cx="128" cy="128" r="117" fill="none" stroke="#7dd3fc" stroke-dasharray="8 5" stroke-width="1.5"/>
+</svg>

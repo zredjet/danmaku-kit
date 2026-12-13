@@ -2,6 +2,7 @@
 id: enemy.example
 version: 1
 asset: enemy.example
+affinity: blue
 collision:
   radius: 10
 hp: 10

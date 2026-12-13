@@ -4,6 +4,8 @@ import type { EnemyRuntimeEntity } from "../entities/enemy/model.ts";
 import type { Vector2 } from "../entities/model-common.ts";
 import type { RuntimeEntityState } from "../entities/runtime-entity.ts";
 import type { PatternFireCommand, PatternProgram } from "../patterns/pattern-program.ts";
+import { adjustedSpeed } from "../patterns/pattern-modifiers.ts";
+import type { PatternModifiers } from "../shared/pattern-modifiers.ts";
 import { advancePatternRunner } from "../patterns/pattern-runner.ts";
 import type { EnemyPatternRunner } from "../patterns/pattern-runner.ts";
 import { coreError, okResult } from "../result.ts";
@@ -31,6 +33,7 @@ export function advanceEnemyPatterns(
   programsById: ReadonlyMap<string, PatternProgram>,
   bulletsById: ReadonlyMap<string, BulletDefinition>,
   playerPosition: Vector2,
+  modifiersFor?: (enemyId: number) => PatternModifiers,
 ): CoreResult<EnemyPatternAdvance> {
   if (runners.length === 0) {
     return okResult(NO_PATTERN_ADVANCE);
@@ -54,7 +57,8 @@ export function advanceEnemyPatterns(
     if (!enemy) {
       return coreError("enemy.notFound", `Pattern runner enemy not found: ${runner.enemyId}`);
     }
-    const advance = advancePatternRunner(program, runner.state);
+    const modifiers = modifiersFor?.(runner.enemyId);
+    const advance = advancePatternRunner(program, runner.state, modifiers?.frequency);
     advancedRunners.push(Object.freeze({ ...runner, state: advance.state }));
     if (!advance.run) {
       continue;
@@ -67,7 +71,7 @@ export function advanceEnemyPatterns(
       );
     }
     for (const fire of advance.run.fires) {
-      const planned = planPatternFire(fire, enemy, runner, bulletsById, playerPosition);
+      const planned = planPatternFire(fire, enemy, runner, bulletsById, playerPosition, modifiers);
       if (!planned.ok) {
         return planned;
       }
@@ -88,6 +92,7 @@ function planPatternFire(
   runner: EnemyPatternRunner,
   bulletsById: ReadonlyMap<string, BulletDefinition>,
   playerPosition: Vector2,
+  modifiers?: PatternModifiers,
 ): CoreResult<readonly EnemyBulletSpawnPlan[]> {
   const bullet = bulletsById.get(fire.bullet);
   if (!bullet) {
@@ -107,7 +112,7 @@ function planPatternFire(
   return okResult(Object.freeze(fire.bullets.map(({ offsetSteps, speed }) => Object.freeze({
     bullet,
     position,
-    velocity: resolvePatternBulletVelocity(baseSteps + offsetSteps, speed),
+    velocity: resolvePatternBulletVelocity(baseSteps + offsetSteps, adjustedSpeed(speed, modifiers)),
   }))));
 }
 

@@ -13,7 +13,16 @@ import { playerId, stageId } from "./content-definitions.ts";
 
 // Phase 2B-6: pickup feature が有効な content の frame は `state.features.pickups` を持つ。
 const pickupState: ReadonlyPickupState = { id: 4, definitionId: "pickup.score_small", position: { x: 182, y: 380 }, attracted: false };
-const featureFrame: ReadonlyFeatureFrameState = { pickups: [pickupState], grazeCount: 2 };
+const featureFrame: ReadonlyFeatureFrameState = {
+  pickups: [pickupState], grazeCount: 2, bombCount: 2, bombInvincibleTicksRemaining: 10,
+  affinity: "red", affinityCooldownTicksRemaining: 3, rank: 1.25,
+};
+// @ts-expect-error changing the rank through the frame cannot change the simulation.
+featureFrame.rank = 1;
+// @ts-expect-error cleared bullet batches cannot be empty.
+const emptyClear: GameEvent = { type: "bulletsCleared", tick: 1, bulletIds: [] };
+// @ts-expect-error bomb events require a bomb id.
+const wrongBomb: GameEvent = { type: "bombUsed", tick: 1, bombId: "bullet.red", bombCount: 1 };
 const grazedEvent: GameEvent = { type: "playerGrazed", tick: 7, bulletIds: [4, 5], total: 2 };
 // @ts-expect-error graze events always contain at least one bullet.
 const emptyGraze: GameEvent = { ...grazedEvent, bulletIds: [] };
@@ -318,6 +327,15 @@ function assertEventExhaustive(value: GameEvent): number {
       return value.entityId;
     case "playerHit":
       return value.livesRemaining;
+    case "bombUsed":
+      return value.bombCount;
+    case "bulletsCleared":
+    case "bulletsAbsorbed":
+      return value.bulletIds.length;
+    case "affinitySwitched":
+      return value.affinity.length;
+    case "rankChanged":
+      return value.rank;
     case "playerGrazed":
       return value.total;
     case "playerShotsSpawnedBatch":

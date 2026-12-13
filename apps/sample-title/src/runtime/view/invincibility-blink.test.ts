@@ -14,11 +14,11 @@ test("alternates hidden and visible every four remaining ticks while invincible"
   assert.deepEqual([7, 4, 3, 1].map(isPlayerVisibleWhileInvincible), [true, true, false, false]);
 });
 
-test("blinks only while playing so a paused or ended stage shows the player", () => {
+test("blinks during play and replay, and shows the player while paused or at the end", () => {
   assert.equal(isPlayerVisibleWhileInvincible(120), false);
   assert.deepEqual(
-    (["playing", "paused", "stageCleared", "gameOver"] as const).map((lifecycle) => isPlayerVisible(lifecycle, 120)),
-    [false, true, true, true],
+    (["playing", "replayPlayback", "paused", "stageCleared", "gameOver"] as const).map((lifecycle) => isPlayerVisible(lifecycle, 120)),
+    [false, false, true, true, true],
   );
   assert.equal(isPlayerVisible("playing", 119), true);
 });

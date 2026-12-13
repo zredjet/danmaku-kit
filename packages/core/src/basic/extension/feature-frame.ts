@@ -17,5 +17,10 @@ export type ReadonlyPickupState = Readonly<{
 export type ReadonlyFeatureFrameState = Readonly<{
   /** ステージ開始からの累計。graze が有効な場合だけ持つ。 */
   grazeCount?: number;
+  bombCount?: number;
+  bombInvincibleTicksRemaining?: number;
+  affinity?: string;
+  affinityCooldownTicksRemaining?: number;
+  rank?: number;
   pickups?: readonly ReadonlyPickupState[];
 }>;

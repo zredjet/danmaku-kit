@@ -12,11 +12,12 @@ const MAX_RESTORE_JSON_STRING_BYTES = 8_192;
 export type RestoreJsonBudget = {
   bytes: number;
   nodes: number;
+  readonly maxNodes: number;
 };
 
 /** extension payload 全体で共有する JSON guard 用 budget を作る。 */
-export function createRestoreJsonBudget(): RestoreJsonBudget {
-  return { bytes: 0, nodes: 0 };
+export function createRestoreJsonBudget(extraNodes = 0): RestoreJsonBudget {
+  return { bytes: 0, nodes: 0, maxNodes: MAX_RESTORE_JSON_PAYLOAD_NODES + extraNodes };
 }
 
 /** extension payload を public SerializedJsonValue と同じ実データだけに制限する。 */
@@ -40,7 +41,7 @@ function validateRestoreJsonPayloadInner(
   depth: number,
 ): CoreResult<SerializedJsonValue> {
   budget.nodes += 1;
-  if (budget.nodes > MAX_RESTORE_JSON_PAYLOAD_NODES || depth > MAX_RESTORE_JSON_PAYLOAD_DEPTH) {
+  if (budget.nodes > budget.maxNodes || depth > MAX_RESTORE_JSON_PAYLOAD_DEPTH) {
     return coreError("state.invalidShape", `${fieldName} exceeds the JSON payload budget`);
   }
   if (value === null || typeof value === "boolean") {
@@ -181,7 +182,7 @@ function cloneRestoreJsonArray(
     ) {
       return coreError("state.invalidShape", `${fieldName} must be a dense JSON array`);
     }
-    if (length + budget.nodes > MAX_RESTORE_JSON_PAYLOAD_NODES) {
+    if (length + budget.nodes > budget.maxNodes) {
       return coreError("state.invalidShape", `${fieldName} exceeds the JSON payload budget`);
     }
     const propertyNames = Object.getOwnPropertyNames(value);
@@ -213,7 +214,7 @@ function cloneRestoreJsonObject(
       return coreError("state.invalidShape", `${fieldName} must be a plain JSON object`);
     }
     const propertyNames = Object.getOwnPropertyNames(value);
-    if (propertyNames.length + budget.nodes > MAX_RESTORE_JSON_PAYLOAD_NODES) {
+    if (propertyNames.length + budget.nodes > budget.maxNodes) {
       return coreError("state.invalidShape", `${fieldName} exceeds the JSON payload budget`);
     }
     const clone = Object.create(null) as Record<string, unknown>;

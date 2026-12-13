@@ -1,5 +1,10 @@
 version: 1
 assets:
+  fx.bomb.default:
+    type: sprite
+    path: assets/sprites/bomb-pulse.svg
+    required: true
+    usage: gameplay
   player.default:
     type: sprite
     path: assets/sprites/player.svg

@@ -48,6 +48,7 @@ export class EntityViews {
   readonly #pools: Readonly<Record<ViewKind, ViewPool<GameObjects.Image>>>;
   readonly #views = new Map<EntityId, EntityView>();
   readonly #playerHitbox: GameObjects.Arc;
+  readonly #playerAura: GameObjects.Arc;
 
   constructor(scene: Scene, options: EntityViewsOptions) {
     this.#options = options;
@@ -63,6 +64,7 @@ export class EntityViews {
       pickup: createPool("pickup"),
     };
     this.#playerHitbox = scene.add.circle(0, 0, 1, PLAYER_HITBOX_COLOR).setDepth(PLAYER_HITBOX_DEPTH).setVisible(false);
+    this.#playerAura = scene.add.circle(0, 0, 15).setDepth(DEPTH_BY_KIND.player - 0.1).setVisible(false);
   }
 
   /** view pool をまだ作っていない分から最大 `maxCreates` 個作り、全 pool を作り終えたら true を返す。 */
@@ -89,7 +91,7 @@ export class EntityViews {
    */
   sync(
     entities: readonly ViewEntity[],
-    options: Readonly<{ showPlayerHitbox: boolean; playerVisible: boolean }>,
+    options: Readonly<{ showPlayerHitbox: boolean; playerVisible: boolean; affinity: string | undefined; guarded: boolean }>,
   ): RuntimeEvent | null {
     const diff = diffEntityViews(this.#views.keys(), entities);
     for (const id of diff.destroyedIds) {
@@ -121,7 +123,12 @@ export class EntityViews {
 
     const player = entities.find((entity) => entity.kind === "player");
     this.#playerHitbox.setVisible(options.showPlayerHitbox && player !== undefined);
+    // 初期の青い機体に、赤へ切り替えたときは赤い輪、ボムの無敵中は太い輪を重ねる。敵弾と自機判定より奥に描く。
+    const red = options.affinity === "red";
+    this.#playerAura.setVisible(player !== undefined && (red || options.guarded));
     if (player) {
+      this.#playerAura.setPosition(player.position.x, player.position.y)
+        .setStrokeStyle(options.guarded ? 3 : 1.5, red ? 0xfb7185 : 0x7dd3fc, 0.9);
       this.#views.get(player.id)?.image.setVisible(options.playerVisible);
       this.#playerHitbox.setPosition(player.position.x, player.position.y);
       // setRadius は geometry を作り直すため、自機の定義が変わったときだけ呼ぶ。

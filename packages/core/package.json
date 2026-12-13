@@ -8,7 +8,10 @@
   },
   "exports": {
     ".": "./src/basic/index.ts",
+    "./features/affinity": "./src/features/affinity/index.ts",
+    "./features/bomb": "./src/features/bomb/index.ts",
     "./features/graze": "./src/features/graze/index.ts",
-    "./features/pickup": "./src/features/pickup/index.ts"
+    "./features/pickup": "./src/features/pickup/index.ts",
+    "./features/rank": "./src/features/rank/index.ts"
   }
 }

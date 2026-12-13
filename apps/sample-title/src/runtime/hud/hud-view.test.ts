@@ -33,6 +33,24 @@ test("shows the first graze onward through pause and stage results, hiding zero 
   }
 });
 
+test("shows optional bomb, affinity and rank status from the current frame", () => {
+  const features = { bombCount: 2, bombInvincibleTicksRemaining: 10, affinity: "red", affinityCooldownTicksRemaining: 3, rank: 1.126 };
+  const active = { ...frame, state: { ...frame.state, features } };
+  assert.deepEqual(buildHudView("playing", active).status, {
+    bomb: "[X] BOMB 2 · GUARD",
+    affinity: "RED",
+    switching: true,
+    rank: "RANK 1.13",
+  });
+  assert.equal(buildHudView("title", active).status, undefined);
+  assert.deepEqual(buildHudView("paused", { ...frame, state: { ...frame.state, features: { bombCount: 0 } } }).status, {
+    bomb: "[X] BOMB 0",
+    affinity: "",
+    switching: false,
+    rank: "",
+  });
+});
+
 test("names each waiting state and the stage results", () => {
   assert.deepEqual(
     (["booting", "loading", "paused", "stageCleared", "gameOver", "result"] as const).map((state) => buildHudView(state, frame).banner),

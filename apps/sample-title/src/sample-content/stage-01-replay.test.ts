@@ -16,7 +16,7 @@ import { countGameStateEntities } from "../runtime/view/entity-counts.ts";
 const GOLDEN_URL = new URL("./stage-01-replay.golden.json", import.meta.url);
 const UPDATE_GOLDENS = process.env.UPDATE_SAMPLE_TITLE_GOLDENS === "1";
 const SEED = "stage-01-golden";
-/** 80 tick ごとに左右へ往復しながら撃ち続けると、sample stage 1 を 1 機失うだけで全滅させて clear できる。 */
+/** 80 tick ごとに左右へ往復しながら撃ち続けると、sample stage 1 で全ての敵を倒して clear できる。 */
 const WEAVE_PERIOD_TICKS = 80;
 const MAX_TICKS = 3_600;
 const CHECKPOINT_TICKS = [599, 1_199, 1_799];
@@ -25,6 +25,7 @@ type Checkpoint = Readonly<{
   tick: number;
   score: number;
   grazeCount: number;
+  rank: number;
   lives: number;
   entityCounts: Readonly<Record<string, number>>;
   player: Readonly<{ x: number; y: number }> | null;
@@ -41,7 +42,7 @@ const HARD_RADIAL_COUNT = 24;
 type ReplaySummary = Readonly<{
   seed: string;
   weavePeriodTicks: number;
-  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number }>;
+  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number; rank: number }>;
   checkpoints: readonly Checkpoint[];
   defeats: readonly Readonly<{ tick: number; enemy: string; score: number }>[];
   /** drone が落とした pickup の数と、回収した pickup の score。 */
@@ -92,6 +93,7 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
       status: last.state.status,
       score: last.state.score,
       grazeCount: grazedBullets.size,
+      rank: reportedRank(last),
       lives: last.state.player.lives,
     },
     checkpoints,
@@ -110,6 +112,13 @@ async function runStage01(seed: string): Promise<ReplaySummary> {
   };
 }
 
+/** 読みやすい集計値は sample の最小変化量（1 点の増加分）まで。丸める前の値は stateDigest で照合する。 */
+function reportedRank(frame: GameFrame): number {
+  const rank = frame.state.features?.rank;
+  assert.ok(rank !== undefined);
+  return Number(rank.toFixed(5));
+}
+
 function checkpointOf(frame: GameFrame, session: StageSession): Checkpoint {
   const player = frame.state.entities.find((entity) => entity.kind === "player");
   const grazeCount = frame.state.features?.grazeCount;
@@ -118,6 +127,7 @@ function checkpointOf(frame: GameFrame, session: StageSession): Checkpoint {
     tick: frame.tick,
     score: frame.state.score,
     grazeCount,
+    rank: reportedRank(frame),
     lives: frame.state.player.lives,
     entityCounts: countGameStateEntities(frame.state),
     player: player ? { x: player.position.x, y: player.position.y } : null,

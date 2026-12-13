@@ -35,6 +35,7 @@ test("sizes the sample stage pools from its content and the runtime budget", asy
   const withoutPickups = planViewPoolCapacities(disabled, "stage.stage_01", "player.default");
   assert.equal(withoutPickups.ok && withoutPickups.capacities.pickup, 0);
   assert.equal(collectDefinitionAssets(disabled).has("pickup.score_small"), false);
+  assert.equal(collectDefinitionAssets(disabled).has("bomb.default"), false);
   assert.equal(collectCollisionRadii(disabled).has("pickup.score_small"), false);
 });
 
@@ -82,6 +83,7 @@ test("maps every entity definition to a loaded texture or names the missing asse
     ["bullet.red_small", "bullet.red_small"],
     ["playerShot.basic", "shot.player_basic"],
     ["pickup.score_small", "pickup.score_small"],
+    ["bomb.default", "fx.bomb.default"],
   ]);
   assert.deepEqual(
     resolveDefinitionTextures(assets, new Map([...assets.values()].map((key) => [key, key === "enemy.scout" ? "sprite.placeholder" : key]))),
@@ -96,6 +98,7 @@ test("maps every entity definition to a loaded texture or names the missing asse
         ["bullet.red_small", "bullet.red_small"],
         ["playerShot.basic", "shot.player_basic"],
         ["pickup.score_small", "pickup.score_small"],
+        ["bomb.default", "fx.bomb.default"],
       ]),
     },
   );
@@ -107,6 +110,7 @@ test("maps every entity definition to a loaded texture or names the missing asse
       "enemy.drone",
       "enemy.gunship",
       "enemy.scout",
+      "fx.bomb.default",
       "pickup.score_small",
       "shot.player_basic",
     ],

@@ -2,7 +2,7 @@
  * ゲーム全体の状態（design 6）。Runtime shell が持ち、Core の公開 API には含めない。
  *
  * Phase 2A の sample app は `booting`、`loading`、`title`、`stageStarting`、`playing`、`paused`、`stageCleared`、`gameOver` を使う。
- * `result` と `replayPlayback` は design の遷移を先に型として置き、使う slice で遷移を足す。
+ * Phase 3 では直前の stage を `replayPlayback` で再生する。
  */
 export type GameLifecycleState =
   | "booting"
@@ -30,6 +30,7 @@ export type LifecycleEvent =
   | Readonly<{ type: "loadingStarted" }>
   | Readonly<{ type: "loadingFinished" }>
   | Readonly<{ type: "startRequested" }>
+  | Readonly<{ type: "replayRequested" }>
   | Readonly<{ type: "stageStartFinished" }>
   | Readonly<{ type: "pauseToggled" }>
   | Readonly<{ type: "focusLost" }>
@@ -74,6 +75,10 @@ export function transitionLifecycle(current: GameLifecycle, event: LifecycleEven
       return current.state === "loading" ? moveTo("title", { discardInput: true }) : stay(current);
     case "startRequested":
       return current.state === "title" ? moveTo("stageStarting", { discardInput: true }) : stay(current);
+    case "replayRequested":
+      return current.state === "title" || current.state === "stageCleared" || current.state === "gameOver"
+        ? moveTo("replayPlayback", { discardInput: true })
+        : stay(current);
     case "stageStartFinished":
       return current.state === "stageStarting" ? moveTo("playing") : stay(current);
     case "pauseToggled":
@@ -90,9 +95,10 @@ export function transitionLifecycle(current: GameLifecycle, event: LifecycleEven
       }
       return stay(current, { discardInput: true, suspendStartTimer: current.state === "stageStarting" });
     case "stageEnded":
-      return current.state === "playing" ? moveTo(event.outcome) : stay(current);
+      return isPausable(current.state) ? moveTo(event.outcome) : stay(current);
     case "returnToTitle":
       return current.state === "stageCleared" || current.state === "gameOver" || current.state === "result"
+        || current.state === "replayPlayback" || current.pausedFrom === "replayPlayback"
         ? moveTo("title", { discardInput: true })
         : stay(current);
     case "contentReloaded":
@@ -101,7 +107,9 @@ export function transitionLifecycle(current: GameLifecycle, event: LifecycleEven
 }
 
 /** stage の中の状態。content の hot reload で stage を始め直す。 */
-const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze(["stageStarting", "playing", "paused", "stageCleared", "gameOver", "result"]);
+const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze([
+  "stageStarting", "playing", "paused", "stageCleared", "gameOver", "result", "replayPlayback",
+]);
 
 function isPausable(state: GameLifecycleState): state is PausableLifecycleState {
   return PAUSABLE_STATES.includes(state);

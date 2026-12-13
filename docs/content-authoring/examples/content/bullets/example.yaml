@@ -2,5 +2,9 @@
 id: bullet.example
 version: 1
 asset: bullet.example
+# 自機が red に切り替えると、この敵弾を吸収できる。未指定や none は中立。
+affinity: red
+# false なら弾消しの対象から外れる。未指定なら true。
+clearOnBomb: true
 collision:
   radius: 4

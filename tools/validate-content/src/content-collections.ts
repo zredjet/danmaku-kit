@@ -9,6 +9,9 @@ export const COLLECTION_DIRECTORIES = Object.freeze({
   patterns: "patterns",
   paths: "paths",
   // optional feature の collection は `content.features.<collection>` に入れる（design 20）。
+  bombs: "features.bombs",
+  affinities: "features.affinities",
+  rank: "features.rankRules",
   pickups: "features.pickups",
 } as const);
 
@@ -17,6 +20,9 @@ export const COLLECTION_DIRECTORIES = Object.freeze({
  * （Core は有効な feature の collection を必要とする、design 20）。
  */
 export const FEATURE_COLLECTIONS = Object.freeze({
+  "features.bombs": "bomb",
+  "features.affinities": "affinity",
+  "features.rankRules": "rank",
   "features.pickups": "pickup",
 } as const);
 

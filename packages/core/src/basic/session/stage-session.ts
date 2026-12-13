@@ -75,7 +75,7 @@ export function createStageSession(options: StageSessionContext): StageSession {
       if (!plainInput) {
         return coreError("input.invalidShape", "InputFrame must be JSON-compatible plain data");
       }
-      const input = parseInputFrame(plainInput);
+      const input = parseInputFrame(plainInput, options.serializationMetadata.enabledFeatures);
       if (!input.ok) {
         return input;
       }

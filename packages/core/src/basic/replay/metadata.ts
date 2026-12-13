@@ -4,8 +4,7 @@ import type { Difficulty, EnabledFeature, PlayerId, StageId } from "../content/t
  * 完全 replay が同一の simulation 文脈かを判定するための公開 metadata。
  *
  * `seed` は `StartStageOptions.seed` に渡して startStage が受理した文字列を、そのまま記録する。
- * Phase 1B では未検証 DTO の公開だけを責務とし、入力列、playback session、runtime diagnostics、
- * runtime validation は replay playback を導入する後続 slice で扱う。version field の文字列形式や
+ * version field の文字列形式や
  * `enabledFeatures` の canonical order / 重複禁止はこの型だけでは保証せず、playback 境界で検証する。
  *
  * `enabledFeatures` は `contentVersion` の外にある simulation 構成のため、検証済みの canonical order

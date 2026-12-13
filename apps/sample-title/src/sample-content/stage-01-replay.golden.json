@@ -5,14 +5,16 @@
     "tick": 2216,
     "status": "stageCleared",
     "score": 3920,
-    "grazeCount": 3,
-    "lives": 2
+    "grazeCount": 5,
+    "rank": 1.0392,
+    "lives": 3
   },
   "checkpoints": [
     {
       "tick": 599,
       "score": 650,
       "grazeCount": 0,
+      "rank": 1.0065,
       "lives": 3,
       "entityCounts": {
         "player": 1,
@@ -25,12 +27,13 @@
         "x": 352,
         "y": 400
       },
-      "stateDigest": "79a5f68cf2e6b8b0"
+      "stateDigest": "820ffa292707d501"
     },
     {
       "tick": 1199,
       "score": 1230,
       "grazeCount": 1,
+      "rank": 1.0123,
       "lives": 3,
       "entityCounts": {
         "player": 1,
@@ -43,17 +46,18 @@
         "x": 192,
         "y": 400
       },
-      "stateDigest": "7c075e7d67a1ef90"
+      "stateDigest": "aabe6fb5d6efb928"
     },
     {
       "tick": 1799,
       "score": 1720,
       "grazeCount": 1,
+      "rank": 1.0172,
       "lives": 3,
       "entityCounts": {
         "player": 1,
         "enemy": 1,
-        "enemyBullet": 26,
+        "enemyBullet": 29,
         "playerShot": 17,
         "pickup": 0
       },
@@ -61,13 +65,14 @@
         "x": 32,
         "y": 400
       },
-      "stateDigest": "00e26f1a67a7202f"
+      "stateDigest": "1973a6a106492418"
     },
     {
       "tick": 2216,
       "score": 3920,
-      "grazeCount": 3,
-      "lives": 2,
+      "grazeCount": 5,
+      "rank": 1.0392,
+      "lives": 3,
       "entityCounts": {
         "player": 1,
         "enemy": 0,
@@ -79,7 +84,7 @@
         "x": 284,
         "y": 400
       },
-      "stateDigest": "9aa9051315d16b92"
+      "stateDigest": "181711c5216c405b"
     }
   ],
   "defeats": [
@@ -220,13 +225,13 @@
     "score": 320
   },
   "grazeTicks": [
-    873,
+    872,
     1891,
+    2002,
+    2018,
     2127
   ],
-  "playerHits": [
-    1894
-  ],
+  "playerHits": [],
   "firstThreeWay": {
     "tick": 660,
     "count": 3,
@@ -237,7 +242,7 @@
     ]
   },
   "firstRadial": {
-    "tick": 1770,
+    "tick": 1769,
     "count": 16,
     "angleDeg": [
       90,

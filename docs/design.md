@@ -363,7 +363,7 @@ type GameLifecycleState =
 
 Phase 2A-9 の sample app の実装:
 
-- `src/runtime/lifecycle/game-lifecycle.ts` の `transitionLifecycle()` が上の遷移を純粋関数として持ち、入力と accumulator を捨てる合図と開始演出 timer を止める合図を返す。Phaser に依存しない `GameShell`（`game-shell.ts`）が UI action、focus lost / visibility change、Core の最終 frame を lifecycle の出来事に変え、合図を入力 adapter、stage loop、timer に実行させる。`result` と `replayPlayback` は型だけを置き、Phase 2A では遷移しない。
+- `src/runtime/lifecycle/game-lifecycle.ts` の `transitionLifecycle()` が上の遷移を純粋関数として持ち、入力と accumulator を捨てる合図と開始演出 timer を止める合図を返す。Phaser に依存しない `GameShell`（`game-shell.ts`）が UI action、focus lost / visibility change、Core の最終 frame を lifecycle の出来事に変え、合図を入力 adapter、stage loop、timer に実行させる。Phase 3-8 で `replayPlayback` に対応した。終了した直近 1 回の入力をページ内に保持し、結果画面またはタイトルから V で再生する。P / Esc で一時停止と再開、再生中・一時停止中の Enter / Space でタイトルへ戻る。操作と記録の寿命は [リプレイの記録と再生](replay.md) にまとめた。
 - boot scene が asset の読み込みで `loading` を始め、stage scene が view pool を作り終えたら `title` へ進む。`title` の `confirm`（Enter / Space）で `stageStarting` へ進んで stage session を作り、seed を決める（`?seed=` があれば毎回その seed、なければ開始ごとに乱数）。difficulty は `?difficulty=` の値を stage が持っていればそれ、なければ stage の最初の difficulty にする（Phase 2B-3、`src/runtime/lifecycle/stage-difficulty.ts`）。開始演出（READY）は render frame の経過時間で 1,000 ms 続き、その間は tick を実行しない。window の blur か visibility の hidden で focus lost になったら、window の focus（visible に戻ったときは focus を持っていれば）が戻るまで開始演出の timer を止め、戻った最初の frame の経過時間は数えない。window が表示されたまま focus だけを失っても render frame は続くため、1 frame を捨てるだけでは止まらない。
 - `playing` 中の `pause`（P / Esc）と focus lost / visibility change で `paused` へ進み、`pause` で `playing` へ戻る。Core が `stageCleared` / `gameOver` の frame を返した render frame で同じ名前の state へ進み、`confirm` で `title` へ戻る（Phase 2A は `result` 画面を置かない）。
 - loading を終えて `title` へ進むとき、`stageStarting` へ進むとき、`paused` の出入り、`title` へ戻るときに入力ラッチと accumulator を捨てる。loading 中（stage scene が view pool を作っている間は shell を進めない）に押した UI action は title へ持ち越さず、開始前から押している key は一度離すまで効かない。
@@ -442,13 +442,15 @@ tick 0 の `stageStarted` は system order 外の pending lifecycle event とし
 
 | 位置 | 呼び出し条件と役割 |
 | --- | --- |
+| `defense` | step 3。`pressed` に従いボムを消費し、属性を切り替える。敵の出現前に防御効果を予約する。 |
 | `spawn` | step 6 の最後。feature の entity は同じ tick の basic の採番後に id を受け取る。 |
 | `beforePlayerHit` | step 11 の自機被弾判定の直前。無敵でない自機について、移動と寿命処理を終えた敵弾の grid を使う。graze が成立すると `playerGrazed` を `playerHit` より前に出す。 |
-| `scoring` | step 12 の basic の得点計算後、cleanup の前。graze は消えた弾の id を外す。pickup はその tick に撃破した敵の drops を生成し、回収と加点を処理する。 |
+| `scoring` | step 12。通常弾、続いてボムのダメージで撃破した敵に基本点を付けた後、弾消しを加点する。graze は消えた弾の id を外し、pickup は撃破した敵の drops を生成し回収と加点を行う。 |
+| `afterScoring` | step 12 の最後。敵の出現時の rank を記録し、この tick の得点差、被弾、ボムの消費から次の rank を決める。 |
 
 無敵中も `scoring` は実行する。timeline を処理し終えて enemy がいなくなっても、回収されていない pickup がある間は stageCleared にしない。graze は終了を保留しない。
 
-Bomb が有効な title では、`resolve immediate player defensive actions` で bomb cost、無敵付与、弾消し予約を処理する。同 tick に bomb 入力と player hit が重なった場合、bomb の無敵付与と弾消しを player hit 判定より先に適用する。
+移動と寿命処理の後に、予約した弾消し、属性による吸収、グレイズ、自機への被弾の順で解決する。ボムの無敵中にも属性による吸収は行う。被弾無敵とボム無敵の時計は独立して進む。
 
 ## 8. Entity 設計
 
@@ -618,7 +620,9 @@ effects:
     event: bombUsed
 ```
 
-`BombEffect` は deterministic に解決する。無敵付与と弾消しは player hit 判定より先、敵ダメージとスコア加算は collision resolution 後の scoring phase で処理する。Bomb module 有効時は Player state に `bombCount` を持ち、stage start 時に `initialBombs`、上限に `maxBombs` を使う。`refill.type: pickup` は Pickup feature も有効な場合だけ許可し、Pickup feature 無効時は `refill.type: none` または fixed event refill のみ許可する。
+`bomb` が有効なら各自機の `bomb.definition` に装備 id か `null` を指定する。初期所持数は `initialBombs`、上限は `maxBombs`。Phase 3 は補充なし（`refill.type: none`）に対応する。残数が `cost` 以上のときだけ `pressed` で消費し、使用 tick を含む `invincibleTicks` の間、敵弾と敵本体の両方に無敵になる。無敵中に再度使用すると期間を更新する。
+
+各 effect は 1 種につき 1 回指定できる。`clearBullets` は使用 tick に生成された弾も含めて対象とし、`clearOnBomb: false` の弾を残す。`damageEnemies` は通常ショットで生き残った敵だけに追加のダメージを与える。敵の撃破と drop の処理は通常ショットと共通で、弾消しの得点は `scoreChanged` の `reason: "bombClear"` で通知する。`emitEvent` は `bombUsed` の通知を指定する。通知の有無は無敵や rank の更新に影響しない。
 
 ### 9.5 Enemy 定義例
 
@@ -875,32 +879,33 @@ appliesTo:
 
 `rank.modifiers.bombUse` は `rank` と `bomb` の両方が有効な場合だけ許可する。Bomb feature 無効時に bomb 関連 rank fragment がある場合は validation error にする。
 
+`content/rank/` のルールを `defaultRankRuleId` で選ぶ。`0.1 ≤ min ≤ initial ≤ max ≤ 10` とする。tick の得点差（撃破、弾消し、pickup の合計）に `scoreGain` を掛け、被弾なら `playerDeath`、ボム使用なら `bombUse`（省略時は 0）を加える。その合計を現在値に足してから一度だけ上下限に収める。ボムを使用した tick は無敵のため、被弾による変化はない。
+
+敵ごとに出現 tick の更新前の rank を使い続ける。`fireInterval` が有効なら各 `wait` は `max(1, floor(wait / rank + 0.5))` tick。`bulletSpeed` が有効なら通常の発射速度に rank を掛け、最大 8 px/tick に抑える。`fireOnSpawn` の速度は方向を保ちながら各軸の絶対値を 8 以下に収める。`enemyHp` は `false` 固定。無効時は元の速度と待ち時間で動く。
+
 ### 9.11 Affinity 定義例
 
 属性システムを有効にするタイトルでは、`content/affinities/` に相互作用ルールを定義する。
 
 ```yaml
-id: affinity.ikaruga_like
+id: affinity.dual
 version: 1
 values: [white, black]
 rules:
   same:
-    playerBulletVsEnemy: absorb_or_bonus
-    enemyBulletVsPlayer: absorb_or_no_damage
+    playerBulletVsEnemy: normal
+    enemyBulletVsPlayer: absorb
   opposite:
     playerBulletVsEnemy: damage_bonus
     enemyBulletVsPlayer: damage
   switch:
     cooldownTicks: 8
     keepsShotBuffer: true
-chain:
-  resetOnMiss: true
-  resetOnWrongAffinityKill: true
 ```
 
-MVP では affinity 定義を省略できる。`none` は予約値として常に許可し、通常の被弾/与ダメージだけを処理する。Affinity 有効 title でも、未指定 content は `none` とみなす。
+`defaultAffinityRulesId` で選択した `values` は、予約値 `none` を除く異なる 2 種とする。有効時は各自機が `availableAffinities` にこの 2 種を切替順に、`initialAffinity` に一方を指定する。`switchAffinity` を押した tick から属性を切り替え、次に切り替えられるのは `cooldownTicks` 後の押下。射撃間隔を引き継ぐ。
 
-Affinity feature を有効にする Player は、`initialAffinity` と `availableAffinities` を持つ。`initialAffinity` は `availableAffinities` に含まれ、両方とも選択された `AffinityRules.values` に含まれる必要がある。`switchAffinity` は `availableAffinities` の順序で切り替え、`none` しか持たない Player では登録不可とする。
+`EnemyDefinition.affinity` と `BulletDefinition.affinity` は省略時 `none`。自機の当たり判定と重なった同属性の敵弾を吸収し、得点は加えない。外側のグレイズ判定だけに触れた弾は通常どおり数える。逆属性の弾と中立の弾、敵本体との接触は通常の被弾になる。自機弾は命中時点の自機属性を使い、逆属性の敵だけに 2 倍のダメージを与える。同属性と中立の敵には通常のダメージを与える。
 
 ## 10. 弾幕 DSL 方針
 
@@ -979,13 +984,14 @@ Optional gameplay action:
 | `bomb` | `bomb` | ボム |
 | `switchAffinity` | `affinity` | 属性切替 |
 
-対応する optional module を有効にするタイトルだけ、追加 action として登録する。MVP では `bomb` と `switchAffinity` を input/replay/schema の必須項目にしない。
+`InputFrame` は `held`、`pressed`、`released` の各列を `shot`、`focus`、`bomb`、`switchAffinity` の順に正規化する。無効な feature の action はどの列でも拒否し、リプレイも同じ規則を使う。従来の入力で必須となる項目は増えず、`inputFormatVersion` は `"1"` を維持する。sample は X をボム、C を属性切替に割り当てる。
 
 UI / lifecycle action:
 
 | Action | 内容 |
 | --- | --- |
 | `pause` | Runtime lifecycle を `paused` に切り替える |
+| `replay` | 直近のプレイを再生する（V） |
 | `confirm` / `cancel` | UI 操作 |
 | `menuUp` / `menuDown` | UI 操作 |
 | `toggleDebug` | debug overlay（collider と debug HUD）の表示を切り替える |
@@ -1105,7 +1111,8 @@ Feature 有効時は以下を安定した位置へ挿入する。
 
 | Feature | 追加 resolution |
 | --- | --- |
-| `bomb` | player hit より前に bomb clear vs enemy bullet |
+| `bomb` | 吸収とグレイズより前に弾消し。自機弾の命中後に残った敵への追加ダメージ。 |
+| `affinity` | 同属性の弾を接触時に吸収。自機弾の命中時に敵の属性から倍率を決める。 |
 | `graze` | player hit の直前に player graze vs enemy bullet |
 | `pickup` | cleanup 前に pickup collect vs player |
 
@@ -1160,6 +1167,8 @@ Phase 1A では object pool はまだ実装せず、deterministic な ID 採番�
 - 弾消しは読みやすいエフェクトを優先する。
 - 派手な Particle は enemy bullet layer を邪魔しない。
 
+sample の `ImpactFeedback` は撃破で 20 ms、ボムで 50 ms だけ Simulation に渡す経過時間を減らす。同じ描画フレームで複数の撃破があっても停止時間は加算しない。停止中の入力は次の tick まで保持する。カメラを撃破で最大 1 px、ボムで最大 2 px 揺らし、HUD は固定する。pause 時に演出を消し、OS の視差効果軽減時は停止と揺れを省く。Core の乱数と座標には触れない。
+
 ## 16. イベント設計
 
 Simulation は tick 中に event log を組み立て、tick 終了時に順序保証された immutable な `ReadonlyArray<GameEvent>` として `GameFrame.events` へ含める。Runtime/UI は mid-tick に購読しない。
@@ -1176,7 +1185,9 @@ Event payload は各 system step で発生した時点の事実を表し、`Game
 | `playerShotsSpawnedBatch` | プレイヤーショット生成を batch で通知 |
 | `playerHit` | 被弾、残機処理、無敵演出 |
 | `playerGrazed` | その tick にかすめた敵弾の `bulletIds`（昇順・空でない）とステージ中の累計 `total` を 1 件にまとめる |
-| `bombUsed` | ボム演出、弾消し |
+| `bombUsed` | ボムの消費後の残数と演出 |
+| `bulletsCleared` / `bulletsAbsorbed` | 弾消し、属性吸収ごとの敵弾 id 一覧 |
+| `affinitySwitched` / `rankChanged` | 変更後の属性、ランク |
 | `bossPhaseChanged` | UI、BGM、背景演出 |
 | `scoreChanged` | HUD 更新（reason は `enemyDefeated` か `pickupCollected`） |
 | `pickupsSpawnedBatch` | pickup feature: 撃破した enemy が落とした pickup を batch で通知 |
@@ -1500,7 +1511,7 @@ future API を分けて示す。現在実装済みの public method は
 Phase 1B-3 で `SerializedGameState` などの public DTO 型境界を追加し、Phase 1B-4 で
 root export 済みの `StageSession` 自体へ `serialize()` を追加済みである。Phase 1B-5A で
 root export 済みの `LoadedGame` 自体へ `restore()` を追加済みである。
-Phase 1B-7 は metadata-only の `ReplayMetadata` だけを追加し、replay playback 系 API は post-1B で扱う。
+`ReplayMetadata` は互換性と開始条件の記録、`ReplayPlayback` はその記録に入力列を添えた再生用の公開型。リプレイの例は [replay.md](replay.md) にある。
 
 ```ts
 type AssetKeyRegistry = {
@@ -1531,24 +1542,18 @@ type GameDefinition = {
   schemaVersion: string;
   enabledFeatures: readonly EnabledFeature[];
   defaultPlayerId: PlayerId;
+  defaultAffinityRulesId?: AffinityRulesId;
+  defaultRankRuleId?: RankRuleId;
   content: ContentRegistry;
 };
 
-// optional feature の content（Phase 2B-5 で pickups を実装。ほかは feature を入れる slice で足す）。
+// 有効な feature に対応する collection を指定する。
 // ContentRegistry.features?: FeatureContentRegistry
 type FeatureContentRegistry = Partial<{
   pickups: readonly PickupDefinition[];
-  bombs: readonly BombDefinition[];          // 未実装
-  affinities: readonly AffinityRules[];      // 未実装
-  scoringRules: readonly ScoringRule[];      // 未実装
-  rankRules: readonly RankRule[];            // 未実装
-}>;
-
-// 未実装の feature が足す top-level field。
-type FeatureGameDefinition = GameDefinition & Readonly<{
-  defaultAffinityRulesId?: string;
-  defaultScoringRuleId?: string;
-  defaultRankRuleId?: string;
+  bombs: readonly BombDefinition[];
+  affinities: readonly AffinityRules[];
+  rankRules: readonly RankRule[];
 }>;
 
 type StartStageOptions = {
@@ -1571,7 +1576,7 @@ type ReplayMetadata = Readonly<{
   seed: string;
 }>;
 
-// post-1B replay playback API。Phase 1B-7 では root export しない。
+// Phase 3-7 で公開した再生入力と保存型。
 type ReplayPlayback = Readonly<{
   metadata: ReplayMetadata;
   inputs: readonly InputFrame[];
@@ -1713,7 +1718,15 @@ type ReadonlyGameState = {
   };
   score: number;
   entities: ReadonlyArray<ReadonlyEntityState>;
-  features?: Readonly<{ grazeCount?: number; pickups?: readonly ReadonlyPickupState[] }>;
+  features?: Readonly<{
+    grazeCount?: number;
+    pickups?: readonly ReadonlyPickupState[];
+    bombCount?: number;
+    bombInvincibleTicksRemaining?: number;
+    affinity?: string;
+    affinityCooldownTicksRemaining?: number;
+    rank?: number;
+  }>;
 };
 
 type CoreResult<T> =
@@ -1728,6 +1741,8 @@ type DanmakuCore = {
 type LoadedGame = {
   restore(state: SerializedGameState): CoreResult<StageSession>;
   startStage(options: StartStageOptions): CoreResult<StageSession>;
+  createReplayPlayback(replay: ReplayPlayback): CoreResult<ReplaySession>;
+  restoreReplayPlayback(replay: ReplayPlayback, state: SerializedReplayPlaybackState): CoreResult<ReplaySession>;
 };
 
 type StageSession = {
@@ -1735,14 +1750,10 @@ type StageSession = {
   serialize(): CoreResult<SerializedGameState>;
 };
 
-// post-1B replay playback API。
-type ReplayLoadedGame = LoadedGame & {
-  createReplayPlayback(replay: ReplayPlayback): CoreResult<ReplaySession>;
-  restoreReplayPlayback(replay: ReplayPlayback, state: SerializedReplayPlaybackState): CoreResult<ReplaySession>;
-};
+type ReplayFrame = GameFrame & Readonly<{ replayFinished: boolean }>;
 
 type ReplaySession = {
-  tick(): CoreResult<GameFrame>;
+  tick(): CoreResult<ReplayFrame>;
   serialize(): CoreResult<SerializedReplayPlaybackState>;
 };
 ```
@@ -1767,7 +1778,7 @@ pattern が撃った敵弾の restore は、生成 tick（`expectedTick - ageTic
 
 Phase 2A-6 で stage の終了状態 `stageStatus` を committed state、`SerializedDeterministicState`、`HashableGameState`（`timelineCursor` の次）に加え、`stateHashVersion` を 4 に上げた。値は直前の tick の終わりに design 7.1 の規則で決めた `playing` / `stageCleared` / `gameOver` で、`GameFrame.state.status` と同じ。`stageCleared` / `gameOver` の session の `tick()` は、input の shape や tick 番号より先に `stageSession.ended` の caller precondition error を返し、session を fatal にしない。`serialize()` は終了後も使え、終了した snapshot も restore できる（restore した session の `tick()` も `stageSession.ended` を返す）。restore は `stageStatus` が 3 値のどれかであることを検証し、`expectedTick` が 0 の snapshot は `playing` に限り、それ以外は restore した自機の残機、`timelineCursor` と timeline の長さ、active enemy から同じ規則で決まる値との一致を要求する。
 
-Core API は transactional とする。現在実装済みの `load()`、`startStage()`、`restore()` は成功時だけ新しい handle を返し、失敗時に既存の `LoadedGame` / `StageSession` を部分更新しない。Phase 1B-5A の `restore()` は top-level metadata と互換性 error boundary を固定し、Phase 1B-5B は compatible snapshot の deterministic payload を validate / convert / re-serialize して accepted committed state の前段まで確認した。Phase 1B-5D では compatible snapshot から `StageSession` を返し、restore 直後の serialize と後続 tick が元 session と一致することを固定した。post-1B replay playback で追加する `createReplayPlayback()` / `restoreReplayPlayback()` も同じ方針にする。Core version は `DanmakuCore.coreVersion` が持ち、content が申告する値ではない。`StageSession.tick()` は session 内の `expectedTick` を持ち、`input.tick !== expectedTick`、重複 tick、欠番 tick を caller precondition error として返すが、session を fatal にしない。Runtime は dropped tick を replay 入力として補完せず、実際に Simulation へ渡した `InputFrame` だけを保存する。
+Core API は transactional とする。現在実装済みの `load()`、`startStage()`、`restore()` は成功時だけ新しい handle を返し、失敗時に既存の `LoadedGame` / `StageSession` を部分更新しない。Phase 1B-5A の `restore()` は top-level metadata と互換性 error boundary を固定し、Phase 1B-5B は compatible snapshot の deterministic payload を validate / convert / re-serialize して accepted committed state の前段まで確認した。Phase 1B-5D では compatible snapshot から `StageSession` を返し、restore 直後の serialize と後続 tick が元 session と一致することを固定した。Phase 3-7 で追加した `createReplayPlayback()` / `restoreReplayPlayback()` も同じ方針に従う。Core version は `DanmakuCore.coreVersion` が持ち、content が申告する値ではない。`StageSession.tick()` は session 内の `expectedTick` を持ち、`input.tick !== expectedTick`、重複 tick、欠番 tick を caller precondition error として返すが、session を fatal にしない。Runtime は dropped tick を replay 入力として補完せず、実際に Simulation へ渡した `InputFrame` だけを保存する。
 
 `ContentRegistry` は外部データの参照関係を検証する境界でもある。`content.version` は単なる title 内の連番ではなく、title / content pack をまたいで一意な immutable release identity とし、異なる content payload に同じ値を再利用しない。Stage の `music`、`background`、timeline 内の `enemy` と `path`、`clearCondition.bossDefeated.enemy`、Enemy の `asset`、`behavior.pattern`、Boss phase の `phases[].pattern`、Pattern の `fireOnSpawn.bullet`、Bullet/Player/PlayerShot の `asset` はすべて registry 経由で解決し、未定義 ID を schema test で検出する。Feature registry が登録された場合だけ、Pickup、Bomb、Affinity、Rank、advanced scoring の参照を追加検証する。
 
@@ -1806,9 +1817,7 @@ Feature id、module path、YAML namespace の対応:
 | `rank` | `features/rank` | `rank.` |
 | `advancedScoring` | `features/advanced-scoring` | `scoring.` |
 
-現在の basic core の `load()` は `schemaVersion`、`enabledFeatures`、`defaultPlayerId`、`content` だけを `GameDefinition` の top-level field として受け付け、`defaultPlayerId` が registry に存在することを検証する。`features`、`defaultAffinityRulesId`、`defaultScoringRuleId`、`defaultRankRuleId` は feature module schema 導入後の field であり、basic core では unknown field または unsupported feature として拒否する。`startStage()` は `stageId`、`playerId`、`difficulty` が registry と stage definition に存在することを検証し、不正な値では Simulation を開始しない。検証失敗は例外や no-op ではなく `CoreResult` の `errors` として返す。
-
-Feature module 導入後、Affinity を使う content では、Bullet、Enemy、Player、PlayerShot、Pattern が参照する `affinity` 値が `none` または選択された `AffinityRules.values` に含まれることを検証する。`defaultAffinityRulesId` が未指定の場合、`affinity` 値は `none` だけを許可する。Bomb、Graze、Pickup、Rank、advanced scoring の default id、asset、effect target、rule id も feature module の registry 経由で解決し、未定義 ID、未対応 effect、cycle する参照は load error とする。これらの検証は feature schema の責務であり、現在の basic core には適用しない。
+`load()` は通常の `schemaVersion`、`enabledFeatures`、`defaultPlayerId`、`content` に加えて、属性とランクが有効な場合にそれぞれ `defaultAffinityRulesId`、`defaultRankRuleId` を検証する。既定の自機、装備するボムと選択したルール、参照する asset は registry から解決する。`startStage()` は指定したステージ、自機、難易度の妥当性を検証する。
 
 Feature module 導入後の `enabledFeatures` は optional module の境界である。MVP basic core は `[]` だけを許可し、basic score は Core minimum の固定仕様として扱う。Feature schema では disabled feature の定義ファイルを content library として registry に含めることは許可するが、default id、stage/player からの参照、runtime input action、collision pair として使うことは禁止する。未使用の disabled feature 定義は warning、参照された disabled feature は load error にする。
 
@@ -1816,7 +1825,7 @@ feature の content は `ContentRegistry.features`（`FeatureContentRegistry`）
 
 Feature の gating（Phase 2B-5）: basic は feature が持つ content の field を `content/feature-fields.ts` の表で知り、feature の module が Core に登録されていなくても gating する。`enabledFeatures` にない feature の collection（`content.features.pickups`）は検証せずに読み込むだけで Core は読まず、`feature.disabledContent` の warning にする。basic の definition に feature が足す field（`EnemyDefinition.drops`）を、その feature が `enabledFeatures` にない content で使えば `feature.disabled` の error にする。`enabledFeatures` にあって module が登録されていなければ `feature.unsupported` の error にする。有効な feature の collection と field の値は feature の module の `loadContent()` が検証し、参照を解決する（pickup の参照切れは `pickup.notFound`）。この matrix は `features/pickup/gating.test.ts` が固定する。validate-content は feature の診断を `featureGate` にし、`enabledFeatures` と無効な feature の collection は game definition を、無効な feature を使う field はその definition を指す。
 
-- `bomb` 無効: basic schema では `PlayerDefinition.bomb` field 自体を禁止する。feature schema では `bomb.definition` の参照、`bomb` gameplay action、`bombClear` collision pair を禁止し、bomb 未所持の表現が必要な場合だけ `bomb.definition: null` を許可する。
+- `bomb` 無効時は `PlayerDefinition.bomb` と `bomb` action を禁止する。`clearOnBomb` は warning とし、無視する。
 - `graze` 無効: `PlayerDefinition.graze` field、player graze collider、`playerGraze` collision pair は禁止。
 - `affinity` 無効: `defaultAffinityRulesId` は未指定、content の `affinity` は `none` のみ許可、`switchAffinity` gameplay action は登録不可。
 - `rank` 無効: `defaultRankRuleId` は未指定、rank rule 参照と rank state は無効。
@@ -1832,6 +1841,9 @@ Feature registration（Phase 2B-4、`src/basic/extension/feature-module.ts`）:
 - Core は有効な feature の module を canonical feature order で呼ぶ。`load()` は basic の検証に通った definition に `loadContent()` を当てて error と warning を足し、`startStage()` は `createInitialState()` で state を作る。tick の呼び出し位置は 7.1 の表に従う。serialize は `serializeState()` を `SerializedEnabledFeatureState` の payload に、state hash は `hashState()` を feature state に入れ、restore は feature ごとに 1 つの state と `stateVersion` を確かめてから `restoreState()` で state を作る。
 - Phase 3-1 の `grazeFeature` は `@danmaku-kit/core/features/graze` から登録する。`beforePlayerHit` では被弾判定と共有する grid に外周の半径を渡して候補を得る。この位置での採番と加点はできない。frame に出す値は `state.features.grazeCount` だけである。
 - graze の保存と hash の payload は `{ count, bulletIds }`、`stateVersion` は 1。累計は非負の安全な整数で、`bulletIds` は重複を防ぐために保持する生存中の敵弾 id の昇順列（`oncePerBullet: false` では空）。basic の hash version は 4 のまま。復元時には発射可能数、採番、残っている敵弾との整合、最後の tick の位置と無敵時間から確定できる判定を検査する。入力履歴に依存する過去の全軌跡は保存しない。
+- `bombFeature` の保存と hash は `{ count, lastUseTick }`、`affinityFeature` は `{ affinity, lastSwitchTick }`。未使用時の tick は `null`。残り時間は次の tick を基準に計算する。復元時に消費可能な回数、無敵中の被弾、弾消しや吸収で消えたはずの弾、切替間隔を確認する。
+- `rankFeature` の保存と hash は `{ value, enemyIds, spawnRanks }`。処理済みの timeline 順で撃破済みの敵も記録する。復元時は 1 出現につき 2 要素分だけ JSON のノード上限を追加し、id、出現時の倍率、同 tick の整合を検査してから時刻表を作る。敵の出現順、runner と弾の速度・位置、得点と残機と消費数から可能な範囲も確認する。通常の snapshot だけでは入力の全履歴を特定できない。リプレイ復元では入力列から保存時点を再現して全項目を照合する。
+- 追加した 3 機能の `stateVersion` はそれぞれ 1。basic の hash version は 4 のまま。
 - feature の state は JSON 互換の plain data で、Core が committed state に feature ごとに持って freeze する。hook が plain data でない値を返せば、startStage と tick は `stageSession.fatal`、restore は `state.invalidShape` にする。system の error は tick の fatal になる。
 - `loadContent()` は load 時に 1 度だけ feature の content（pickup は `pickupsById`）を作り、Core は hook の文脈の `content` に渡す（Phase 2B-5）。
 - entity を持つ feature のための hook（Phase 2B-6）: tick の文脈は basic の entity、entity id の採番（basic と同じ allocator）、feature の event（`FeatureGameEvent`、文脈の tick のものだけ）の発行を持ち、`scoring` の文脈だけがその tick に撃破された enemy と score の加算（0 以上の safe integer）を持つ。誤った event や score は fatal にする。`projectFrameState()` は frame の `state.features` を、`holdsStageClear()` は stage の clear を待たせるかを返す。restore の文脈は `nextEntityId` と basic の entity の採番 tick（`entityAllocationTicks`）を持ち、`maxAllocations()` は restore の `nextEntityId` の allocation envelope に feature が採番し得る数を足す。stage の状態は feature の state を restore した後に、`holdsStageClear()` を含めて検証する。
@@ -1840,7 +1852,7 @@ Feature registration（Phase 2B-4、`src/basic/extension/feature-module.ts`）:
 
 `StageSession.tick()` は stage session が active でない場合、`gameOver` / `stageCleared` 後、または tick mismatch 時に `CoreResult` の error を返す。precondition violation を silent no-op にしない。`gameOver` / `stageCleared` 後の余分な tick と tick mismatch は caller precondition error であり、session を fatal にしない。budget invariant 破壊、不正 state、内部 system order 違反は fatal error とし、以後の `tick()` は同じ fatal reason を返す。tick 更新は commit 前の working state で実行し、成功時だけ committed state に swap するため、部分更新された state は公開しない。Phase 1B-4 で追加済みの `serialize()` は fatal 後に error を返す。Phase 1B-5A で追加済みの `restore()` は version mismatch、top-level content / feature mismatch、top-level shape error を `CoreError[]` として返し、失敗時に既存 handle へ副作用を残さない。runtime entity、pending event、PRNG、allocator、registry reference の deep validation は Phase 1B-5B、feature state の欠落・余剰・wrong feature は Phase 1B-5C の extension state validation で扱う。
 
-post-1B replay playback API の `createReplayPlayback()` は開始前に `ReplayPlayback.inputs` の tick が 0 から始まる連続列であること、重複と欠番がないこと、metadata の `stageId` / `difficulty` / `playerId` と一致することを検証する。さらに `enabledFeatures` が dense array で、既知 feature だけを重複なく canonical order で持つことを検証し、非 canonical な入力は並べ替えず error とする。互換性比較はこの検証に成功した metadata だけを対象にする。`coreVersion` は SemVer として検証し、完全一致は保証対象、同一 major の不一致は warning 付き best-effort、major mismatch は error とする。`schemaVersion` と `inputFormatVersion` は opaque epoch、`contentVersion` は title / content pack をまたいで一意な immutable release identity として扱い、いずれも完全一致だけを許可する。`ReplaySession.tick()` は現在 cursor の input を消費し、cursor を 1 進める。入力列をすべて消費した時点で stage が terminal state なら `replayFinished` terminal frame を 1 回返し、それ以後の `tick()` は terminal precondition error を返す。入力列を消費し切っても stage が active の場合は replay truncation error を返す。`ReplaySession.serialize()` は `SerializedReplayPlaybackState` として replay cursor を含め、`restoreReplayPlayback()` は次に読む input index を復元する。
+Phase 3-7 の `createReplayPlayback()` は開始前に `ReplayPlayback.inputs` の tick が 0 から始まる連続列であること、重複と欠番がないこと、metadata の `stageId` / `difficulty` / `playerId` と一致することを検証する。さらに `enabledFeatures` が dense array で、既知 feature だけを重複なく canonical order で持つことを検証し、非 canonical な入力は並べ替えず error とする。互換性比較はこの検証に成功した metadata だけを対象にする。`coreVersion` は SemVer として検証し、完全一致は保証対象、同一 major の不一致は warning 付き best-effort、major mismatch は error とする。`schemaVersion` と `inputFormatVersion` は opaque epoch、`contentVersion` は title / content pack をまたいで一意な immutable release identity として扱い、いずれも完全一致だけを許可する。`ReplaySession.tick()` は現在 cursor の input を消費し、cursor を 1 進める。入力列をすべて消費した時点で stage が terminal state なら `replayFinished: true` を付けた最後の `ReplayFrame` を 1 回返し、それ以後の `tick()` は terminal precondition error を返す。入力列を消費し切っても stage が active の場合は replay truncation error を返す。`ReplaySession.serialize()` は `SerializedReplayPlaybackState` として replay cursor を含め、`restoreReplayPlayback()` は保存時点まで先頭から再生した状態と照合して次に読む input index を復元する。終端後にも入力がある記録は `replay.extraInputs` で拒否する。
 
 Replay metadata は用途ごとに分ける。`ReplayMetadata` は互換性確認と表示用の未検証 DTO であり、型は `enabledFeatures` の要素型と readonly 性だけを保証する。canonical order と重複禁止は playback validator が保証し、検証前の DTO を互換性比較へ渡さない。`ReplayPlayback` は metadata と入力列を持つ再生入力、`RuntimeDroppedTicks` は Runtime 診断 metadata であり Simulation の入力列ではない。
 
@@ -1930,8 +1942,7 @@ hash algorithm は `xxHash64`、seed は safe integer に丸めず `0x53484f4f54
 - `PatternDefinition.fireOnSpawn.bullet` の namespace と存在確認、`offset` の数値制約、timeline spawn 位置との合成結果が有限座標になることを検証する。
 - feature 有効時だけ、bomb id、pickup id、scoring rule id、rank rule id、affinity rules id を検出する。
 - basic core では `defaultPlayerId`、`startStage()` に渡す `stageId`、`playerId`、`difficulty` を registry と stage definition に対して検証する。
-- feature module 導入後は、enabled feature に応じて `defaultAffinityRulesId`、`defaultScoringRuleId`、`defaultRankRuleId` も registry に対して検証する。
-- feature module 導入後は、Bullet、Enemy、Player、PlayerShot、Pattern の `affinity` 値が `none` または選択された `AffinityRules.values` に含まれることを検証する。
+- `defaultAffinityRulesId`、`defaultRankRuleId` は対応する機能が有効な場合に必須。敵と敵弾の `affinity` は `none` または選択した `AffinityRules.values` の値に限り、自機の初期属性と切替順も同じ規則で検証する。
 - feature module 導入後は、`enabledFeatures` の matrix test を持つ。各 feature について、disabled で未使用定義だけがある場合は warning、disabled で参照された場合は error、enabled で valid reference の場合は pass、enabled で不正 reference の場合は error になることを検証する。
 - feature module 導入後は、feature 間依存の matrix test を持つ。`advancedScoring + graze`、`advancedScoring + pickup`、`rank + bomb`、`bomb + pickup refill` は依存 feature が揃う場合だけ pass し、片方だけ有効な参照は error にする。
 - settings migration は旧 `settingsVersion`、破損 JSON、未知 action、重複 binding の fixture を持ち、Runtime が default fallback または migration 済み settings を返すことを検証する。
@@ -2089,7 +2100,7 @@ collision / event metrics は test serializer が登録された session でだ�
 
 Browser Test では Phase 2A 以降に `apps/sample-title` が `BrowserDebugStateDump` を所有し、最新の public `GameFrame` と runtime adapter の lifecycle / viewport / input / asset / audio / overlay state から `window.__DANMAKU_KIT_DEBUG_STATE__()` を組み立てる。この global hook は dev / test build にだけ設置し、production build では定義しない。sample app は Vite の mode が `production` でないとき（dev server と `vite build --mode test`）だけ `src/debug/debug-state-hook.ts` で hook を置き、production build では分岐ごと消える。`apps/sample-title/vite/dev-only-build.test.ts` が production と test の mode で app を build し、hook 名（と Phase 2B-9 の Preview の印）が test の bundle にだけ含まれることを検査する。browser schema は headless dump を継承せず、Core 内部の `stateHash`、`prngHash`、`collisionCandidates` を含めないため、非公開 helper のdeep importや新しいCore diagnostics portを必要としない。
 
-Browser の入力の再生（Phase 2A-12）: dev / test build は stage ごとに Core が受け付けた `InputFrame` を残し（`StageLoop` の `recordInputs`）、dump の schema の外にある `window.__DANMAKU_KIT_DEBUG_REPLAY__()` が `BrowserReplayRecord`（`schemaVersion: "1"`、`kind: "browserReplay"`、開始条件の `stage`（stageId / difficulty / seed）、`inputs`、最後の入力の後の serialize 結果 `state`）を返す（`src/runtime/debug/browser-replay-record.ts`）。Node の headless replay は `stage` を始めて `inputs` を順に渡し、`state` と同じ serialize 結果に着くことを、`serialize()` の JSON の SHA-256 で比べる。Core の内部 hash は browser に出さない。
+Phase 3-8 では production も stage ごとに Core が受け付けた `InputFrame` を残し（`StageLoop` の `recordInputs`）、終了時に再生用の記録を作る。dev / test build では dump の schema の外にある `window.__DANMAKU_KIT_DEBUG_REPLAY__()` が `BrowserReplayRecord`（`schemaVersion: "1"`、`kind: "browserReplay"`、開始条件の `stage`（stageId / difficulty / seed）、`inputs`、最後の入力の後の serialize 結果 `state`）を返す（`src/runtime/debug/browser-replay-record.ts`）。Node の headless replay は `stage` を始めて `inputs` を順に渡し、`state` と同じ serialize 結果に着くことを、`serialize()` の JSON の SHA-256 で比べる。Core の内部 hash は browser に出さない。
 
 Phase 2A-12 の Browser test（`apps/sample-title/e2e/`、`npm run test:browser`）:
 
@@ -2108,7 +2119,7 @@ CI artifact path は `artifacts/debug-state/<test-name>-tick-<tick>.json` とす
 
 ```ts
 type HeadlessDebugStateDump = Readonly<{
-  schemaVersion: "4";
+  schemaVersion: "5";
   kind: "headless";
   // committed state が次に受け付ける input tick
   tick: number;
@@ -2124,6 +2135,11 @@ type HeadlessDebugStateDump = Readonly<{
     | "entityDestroyed"
     | "playerHit"
     | "playerGrazed"
+    | "bombUsed"
+    | "bulletsCleared"
+    | "affinitySwitched"
+    | "bulletsAbsorbed"
+    | "rankChanged"
     | "playerShotsSpawnedBatch"
     | "enemyBulletsSpawnedBatch"
     | "scoreChanged"
@@ -2136,7 +2152,7 @@ type HeadlessDebugStateDump = Readonly<{
 }>;
 ```
 
-`eventCounts` は `GameEvent` の全 type を持つ。Phase 2A-6 で `stageCleared` と `gameOver` を加えて version 2、Phase 2B-6 で `pickupsSpawnedBatch` と `pickupCollected` を加えて version 3、Phase 3-1 で `playerGrazed` を加えて version 4 とした。`playerGrazed` は複数の弾をまとめた場合も 1 件と数える。
+`eventCounts` は `GameEvent` の全 type を持つ。Phase 2A-6 で `stageCleared` と `gameOver` を加えて version 2、Phase 2B-6 で `pickupsSpawnedBatch` と `pickupCollected` を加えて version 3、Phase 3-1 で `playerGrazed` を加えて version 4、Phase 3-2〜3-6 のボム、弾消し、属性切替、吸収、ランク変更を加えて version 5 とした。`playerGrazed` は複数の弾をまとめた場合も 1 件と数える。
 
 Phase 1C-4 では、上記 headless summary schema、artifact naming、state / PRNG hash、count metrics と、21.4 の field-level replay divergence artifact を実装済みである。summary dump だけから entity / component / event / PRNG の値は復元できないため、field-level diff は検証済み replay compatibility metadata と expected / actual の各 `ReplayDivergenceSide` を入力にする。`ok` side だけが `HashableGameState`、順序付き `GameFrame.events`、parse後の `InputFrame`、summaryを持ち、早期終了とtick失敗は `missing` / `error` として扱う。`HeadlessDebugStateDump` はreportの各`ok` sideに置く概要fieldであり、deterministic snapshotの代用にはしない。
 
@@ -2329,10 +2345,7 @@ Phase 2A の完了時点で、Phase 2B の項目を除く全項目を満たし�
 - 移動制限: 自機中心が playfield 外へ出ない
 - アセット: 初期は仮素材
 
-実装前に追加で決めるとよい項目。
-
-- Phase 3 で属性切替を入れる場合の affinity ルール
-- ボム、グレイズ、ランクシステムの優先度
+Phase 3 の属性、ボム、グレイズ、ランクの優先順位は 7.1 と 13 にまとめた。
 
 ## 25. 将来課題
 
@@ -2360,4 +2373,4 @@ Phase 2A（Minimum playable）は完了した。Core に path movement、enemy b
 
 Phase 2B（Authoring / content expansion）は完了した。最初の optional feature module として pickup を Core の determinism contract（serialize、state hash、restore、replay）を保って足し、Pattern DSL に `repeat`、`radial`、`stream`、difficulty の `if` と意味の検証を加えた。sample app には content の hot reload、dev / test build の Preview（単体再生、1 tick 送り、overlay、dev-only の cheat、start paused）を置き、content authoring の examples と error guide、sample content spec を test で content と Core の code に同期させ、Preview の決定的な画面の browser regression test と CI の browser job を足した。判定は `docs/implementation-plan.md` の「Phase 2B 完了判定」にある。
 
-Phase 3（22）に入り、グレイズを実装した。次はボムの入力と所持数を扱う。順序と完了条件は `docs/implementation-plan.md` の「Phase 3 タスク分割」に置く。
+Phase 3 は 3-8 まで実装した。ボム、グレイズ、属性切替、ランクを使う sample stage 1 の記録をそのまま再生できる。検証結果と操作感の確認範囲は `docs/implementation-plan.md` の「Phase 3 タスク分割」に置く。

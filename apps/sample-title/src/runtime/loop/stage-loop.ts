@@ -45,7 +45,7 @@ export class StageLoop {
     options: Readonly<{
       clock?: FixedTickClock;
       firstTick?: number;
-      /** Core が受け付けた `InputFrame` を順に残す。dev / test build で browser の入力を Node で再生するために使う。 */
+      /** Core が受け付けた `InputFrame` を再生用に順に残す。 */
       recordInputs?: boolean;
     }> = {},
   ) {

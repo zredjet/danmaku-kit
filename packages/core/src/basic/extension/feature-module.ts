@@ -2,6 +2,7 @@ import { KNOWN_ENABLED_FEATURES } from "../content/types.ts";
 import type { Difficulty, EnabledFeature, EnemyId, GameDefinition, PlayerDefinition, StageDefinition } from "../content/types.ts";
 import type { ReadonlyEntityState, RuntimeEntityState } from "../entities/runtime-entity.ts";
 import type { GameEvent } from "../events/game-event.ts";
+import type { PatternModifiers, SpawnModifiers } from "../shared/pattern-modifiers.ts";
 import type { CoreResult } from "../result.ts";
 import type { SerializedJsonValue } from "../serialization/types.ts";
 import type { ReadonlyFeatureFrameState } from "./feature-frame.ts";
@@ -10,10 +11,10 @@ import { deepFreezeClone, deepFreezePlainData } from "../shared/immutable.ts";
 /**
  * tick の中で feature の system を実行する位置（design 7.1）。
  *
- * `spawn` は移動前、`beforePlayerHit` は移動と寿命の処理後、無敵でない自機の被弾判定直前、
- * `scoring` は basic の scoring の後で cleanup の前。同じ位置の system は canonical feature order で実行する。
+ * `defense` は timeline 前、`spawn` は移動前、`beforePlayerHit` は移動と寿命の処理後、無敵でない自機の被弾判定直前、
+ * `scoring` は basic の scoring の後、`afterScoring` は加点が確定した直後。同じ位置の system は canonical feature order で実行する。
  */
-export const FEATURE_TICK_SLOTS = Object.freeze(["spawn", "beforePlayerHit", "scoring"] as const);
+export const FEATURE_TICK_SLOTS = Object.freeze(["defense", "spawn", "beforePlayerHit", "scoring", "afterScoring"] as const);
 export type FeatureTickSlot = (typeof FEATURE_TICK_SLOTS)[number];
 
 /** stage の文脈（base）。Core は feature ごとに、その feature が load 時に作った `content` を足して hook に渡す。 */
@@ -40,8 +41,33 @@ export type FeatureDefeatedEnemy = Readonly<{
  */
 export type FeatureGameEvent = Extract<
   GameEvent,
-  { type: "playerGrazed" | "pickupsSpawnedBatch" | "pickupCollected" } | { type: "scoreChanged"; reason: "pickupCollected" }
+  | { type: "playerGrazed" | "pickupsSpawnedBatch" | "pickupCollected" | "bombUsed" | "affinitySwitched" | "rankChanged" }
+  | { type: "bulletsCleared" | "bulletsAbsorbed" }
+  | { type: "scoreChanged"; reason: "pickupCollected" | "bombClear" }
 >;
+
+/** 防御入力と、その tick だけ有効な衝突処理への指示。関数を保存状態に含めない。 */
+export type FeatureDefenseContext<Content> = FeatureStageContext<Content> & Readonly<{
+  tick: number;
+  pressed: readonly string[];
+  emitEvent(event: FeatureGameEvent): void;
+  protectPlayer(): void;
+  useBomb(options: Readonly<{ clearBullets: boolean; damage: number }>): void;
+  setAffinity(options: Readonly<{
+    absorbs(bulletAffinity: string): boolean;
+    shotMultiplier(enemyAffinity: string): number;
+  }>): void;
+}>;
+
+/** 得点と残機が確定した後に処理する。spawn の id は同 tick に撃破された敵も含む。 */
+export type FeatureAfterScoringContext<Content> = FeatureStageContext<Content> & Readonly<{
+  tick: number;
+  scoreGain: number;
+  playerHit: boolean;
+  bombUsed: boolean;
+  spawnedEnemyIds: readonly number[];
+  emitEvent(event: FeatureGameEvent): void;
+}>;
 
 /** 自機の被弾判定と同じ grid から得る候補。判定半径を広げて問い合わせ、距離で絞り込む。 */
 export type FeatureBeforePlayerHitContext<Content> = FeatureStageContext<Content> & Readonly<{
@@ -70,6 +96,7 @@ export type FeatureTickContext<Content> = FeatureStageContext<Content> & Readonl
  */
 export type FeatureScoringContext<Content> = FeatureTickContext<Content> & Readonly<{
   defeatedEnemies: readonly FeatureDefeatedEnemy[];
+  clearedBulletCount?: number;
   /** score に `delta`（0 以上の safe integer）を足し、足した後の合計を返す。不正な `delta` は stage session を fatal にする。 */
   addScore(delta: number): number;
 }>;
@@ -86,6 +113,11 @@ export type FeatureRestoreContext<Content> = FeatureStageContext<Content> & Read
   /** 検証済みの basic entity と、処理済みの timeline から撃てる敵弾数の上限。 */
   activeEntities: readonly RuntimeEntityState[];
   maxEnemyBulletSpawns: number;
+  score?: number;
+  /** 直前の tick に防御により被弾判定を行わなかったか。 */
+  protectedLastTick?: boolean;
+  bombUses?: number;
+  lastBombTick?: number | null;
 }>;
 
 /** restore の allocation envelope を見積もるときの文脈。 */
@@ -99,9 +131,11 @@ export type FeatureSystem<State, Context> = (state: State, context: Context) => 
 
 /** tick の位置ごとの system。 */
 export type FeatureSystems<State, Content> = Readonly<{
+  defense?: FeatureSystem<State, FeatureDefenseContext<Content>>;
   spawn?: FeatureSystem<State, FeatureTickContext<Content>>;
   beforePlayerHit?: FeatureSystem<State, FeatureBeforePlayerHitContext<Content>>;
   scoring?: FeatureSystem<State, FeatureScoringContext<Content>>;
+  afterScoring?: FeatureSystem<State, FeatureAfterScoringContext<Content>>;
 }>;
 
 /**
@@ -126,6 +160,13 @@ export type FeatureModule<State extends SerializedJsonValue, Content> = Readonly
   createInitialState(context: FeatureStageContext<Content>): State;
   /** tick の位置ごとの system。 */
   systems: FeatureSystems<State, Content>;
+  /** 出現時に確定する補正。restore は entity と発射時刻の検証前に履歴の形と範囲を検査する。 */
+  patternModifiers?(state: State, context: FeatureStageContext<Content>, enemyId: number): PatternModifiers;
+  restoreModifiers?(payload: SerializedJsonValue, context: FeatureAllocationContext<Content>): CoreResult<readonly SpawnModifiers[]>;
+  /** 後続の feature が復元時に必要とする、検証済みの防御履歴。 */
+  defenseHistory?(state: State, context: FeatureAllocationContext<Content>): Readonly<{
+    protectedLastTick: boolean; bombUses: number; lastBombTick: number | null;
+  }>;
   /** public serialize の payload。 */
   serializeState(state: State): SerializedJsonValue;
   /** state hash に入れる値。serialize と契約が異なるため、本文が同じでも別に持つ。 */
@@ -185,7 +226,9 @@ export function defineFeature<State extends SerializedJsonValue, Content>(module
       throw new TypeError(`Feature module ${name} must be a function: ${module.feature}`);
     }
   }
-  for (const name of ["maxAllocations", "projectFrameState", "holdsStageClear"] as const) {
+  for (const name of [
+    "maxAllocations", "projectFrameState", "holdsStageClear", "patternModifiers", "restoreModifiers", "defenseHistory",
+  ] as const) {
     if (module[name] !== undefined && typeof module[name] !== "function") {
       throw new TypeError(`Feature module ${name} must be a function: ${module.feature}`);
     }

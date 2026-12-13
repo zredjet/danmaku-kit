@@ -65,6 +65,27 @@ test("pauses playing with pausedFrom and resumes only on pause, discarding input
   assert.deepEqual(transitionLifecycle(at("paused", "replayPlayback"), { type: "pauseToggled" }).lifecycle, at("replayPlayback"));
 });
 
+test("replays from the title and either outcome, ending normally or returning early to the title", () => {
+  const request = { type: "replayRequested" } as const;
+  const playing = at("replayPlayback");
+  for (const state of ["title", "gameOver", "stageCleared"] as const) {
+    assert.deepEqual(transitionLifecycle(at(state), request), {
+      lifecycle: playing, discardInput: true, suspendStartTimer: false,
+    });
+  }
+  for (const state of ["playing", "paused", "stageStarting", "replayPlayback"] as const) {
+    assert.equal(transitionLifecycle(at(state), request).lifecycle.state, state);
+  }
+  for (const outcome of ["stageCleared", "gameOver"] as const) {
+    assert.deepEqual(run([{ type: "stageEnded", outcome }], playing), at(outcome));
+  }
+  for (const state of [playing, at("paused", "replayPlayback")]) {
+    assert.deepEqual(transitionLifecycle(state, { type: "returnToTitle" }), {
+      lifecycle: at("title"), discardInput: true, suspendStartTimer: false,
+    });
+  }
+});
+
 test("pauses on focus lost only while playing and keeps the other states with their input discarded", () => {
   assert.deepEqual(transitionLifecycle(at("playing"), { type: "focusLost" }), {
     lifecycle: at("paused", "playing"),

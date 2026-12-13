@@ -133,6 +133,78 @@ test("reports a disabled graze field and maps an invalid radius to the player YA
   }]);
 });
 
+test("locates new feature references in the game definition and the player YAML", async (context) => {
+  const fixture = await createTemporaryContent(context, "enemy.scout");
+  await writeFile(fixture.gameDefinitionPath, [
+    'schemaVersion: "1"',
+    "enabledFeatures: [bomb, affinity, rank]",
+    "defaultPlayerId: player.default",
+    "contentVersion: example@content.1",
+    "defaultAffinityRulesId: affinity.missing",
+    "defaultRankRuleId: rank.missing",
+  ].join("\n"));
+  const playerPath = path.join(fixture.contentRoot, "players", "default.yaml");
+  await appendFile(playerPath, "bomb:\n  definition: bomb.missing\ninitialAffinity: red\navailableAffinities: [red, blue]\n");
+  const capture = createIoCapture();
+  const exitCode = await runValidateContentCli([
+    "--game-definition", fixture.gameDefinitionPath,
+    "--content-root", fixture.contentRoot,
+    "--format", "json",
+  ], capture.io);
+  assert.equal(exitCode, 1);
+  const output = JSON.parse(capture.stdout());
+  assert.equal(output.diagnostics.length, 3);
+  const expected = [
+    ["affinity.notFound", "defaultAffinityRulesId", "affinity.missing", fixture.gameDefinitionPath, 5, "gameDefinition"],
+    ["rank.notFound", "defaultRankRuleId", "rank.missing", fixture.gameDefinitionPath, 6, "gameDefinition"],
+    ["bomb.notFound", "content.players[0].bomb.definition", "bomb.missing", playerPath, 9, "player.default"],
+  ];
+  for (const { code, kind, schemaPath, targetId, path, line, referrerId } of output.diagnostics) {
+    assert.equal(kind, "reference");
+    assert.deepEqual([code, schemaPath, targetId, path, line, referrerId], expected.find(([name]) => name === code));
+  }
+});
+
+test("maps nested collection diagnostics to their files and preserves the rank modifier's source id", async (context) => {
+  const fixture = await createTemporaryContent(context, "enemy.scout");
+  await writeFile(fixture.gameDefinitionPath, [
+    'schemaVersion: "1"',
+    "enabledFeatures: [affinity, rank]",
+    "defaultPlayerId: player.default",
+    "contentVersion: example@content.1",
+    "defaultAffinityRulesId: affinity.colors",
+    "defaultRankRuleId: rank.default",
+  ].join("\n"));
+  await mkdir(path.join(fixture.contentRoot, "rank"));
+  await mkdir(path.join(fixture.contentRoot, "affinities"));
+  const colors = path.join(fixture.contentRoot, "affinities", "colors.yaml");
+  await writeFile(colors, [
+    "id: affinity.colors", "version: 1", "values: [blue, red]", "rules:",
+    "  same: { playerBulletVsEnemy: normal, enemyBulletVsPlayer: absorb }",
+    "  opposite: { playerBulletVsEnemy: damage_bonus, enemyBulletVsPlayer: damage }",
+    "  switch:", "    cooldownTicks: 0", "    keepsShotBuffer: true",
+  ].join("\n"));
+  await writeFile(path.join(fixture.contentRoot, "rank", "default.yaml"), [
+    "id: rank.default", "version: 1", "enabled: true", "initial: 1", "min: 0.8", "max: 1.5",
+    "modifiers: { scoreGain: 0.01, playerDeath: -0.1, bombUse: 0 }",
+    "appliesTo: { enemyHp: false, bulletSpeed: false, fireInterval: true }",
+  ].join("\n"));
+  const capture = createIoCapture();
+  assert.equal(await runValidateContentCli([
+    "--game-definition", fixture.gameDefinitionPath, "--content-root", fixture.contentRoot, "--format", "json",
+  ], capture.io), 1);
+  const { diagnostics } = JSON.parse(capture.stdout());
+  assert.equal(diagnostics.length, 2);
+  const schema = diagnostics.find((item: { kind: string }) => item.kind === "schema");
+  assert.deepEqual([schema.code, schema.path, schema.line, schema.column, schema.sourceId, schema.schemaPath], [
+    "definition.invalidShape", colors, 8, 20, "affinity.colors", "content.features.affinities[0].rules.switch.cooldownTicks",
+  ]);
+  const gate = diagnostics.find((item: { kind: string }) => item.kind === "featureGate");
+  assert.deepEqual([gate.code, gate.sourceId, gate.schemaPath], [
+    "feature.disabled", "rank.default", "content.features.rankRules[0].modifiers.bombUse",
+  ]);
+});
+
 async function createTemporaryContent(
   context: Readonly<{ after: (callback: () => Promise<void>) => void }>,
   stageEnemyId: string,

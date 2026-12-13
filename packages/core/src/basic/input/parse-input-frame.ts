@@ -1,3 +1,4 @@
+import type { EnabledFeature } from "../content/types.ts";
 import { coreError, okResult } from "../result.ts";
 import type { CoreResult } from "../result.ts";
 import { asRecord, hasOnlyKeys } from "../shared/guards.ts";
@@ -6,7 +7,7 @@ import { GAMEPLAY_ACTION_ORDER } from "./input-frame.ts";
 import type { InputFrame } from "./input-frame.ts";
 
 /** public API 境界で受け取る InputFrame を検証し、action を canonical order に揃えた immutable frame を返す。 */
-export function parseInputFrame(value: unknown): CoreResult<InputFrame> {
+export function parseInputFrame(value: unknown, enabledFeatures: readonly EnabledFeature[] = []): CoreResult<InputFrame> {
   const record = asRecord(value);
   if (!record) {
     return coreError("input.invalidShape", "InputFrame must be an object");
@@ -26,9 +27,9 @@ export function parseInputFrame(value: unknown): CoreResult<InputFrame> {
     return coreError("input.invalidShape", "input.axes contains unknown fields");
   }
 
-  const held = parseActionArray(record.held);
-  const pressed = parseActionArray(record.pressed);
-  const released = parseActionArray(record.released);
+  const held = parseActionArray(record.held, enabledFeatures);
+  const pressed = parseActionArray(record.pressed, enabledFeatures);
+  const released = parseActionArray(record.released, enabledFeatures);
   if (!held || !pressed || !released) {
     return coreError("input.invalidShape", "input action arrays must contain unique supported gameplay actions");
   }
@@ -50,14 +51,16 @@ function isAxisValue(value: unknown): value is -1 | 0 | 1 {
 }
 
 /** action 配列を重複のない canonical order へ正規化する。 */
-function parseActionArray(value: unknown): InputFrame["held"] | null {
+function parseActionArray(value: unknown, enabled: readonly EnabledFeature[]): InputFrame["held"] | null {
   if (!Array.isArray(value)) {
     return null;
   }
 
   const actions = new Set<InputFrame["held"][number]>();
   for (const item of value) {
-    if (item !== "shot" && item !== "focus") {
+    if (item !== "shot" && item !== "focus"
+      && !(item === "bomb" && enabled.includes("bomb"))
+      && !(item === "switchAffinity" && enabled.includes("affinity"))) {
       return null;
     }
     if (actions.has(item)) {

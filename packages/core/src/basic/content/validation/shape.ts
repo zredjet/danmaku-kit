@@ -8,7 +8,7 @@ import {
   MAX_SPAWNS_PER_TICK,
   MAX_STAGE_TIMELINE_STEPS,
 } from "../runtime-budgets.ts";
-import { FEATURE_ENEMY_FIELDS, FEATURE_PLAYER_FIELDS } from "../feature-fields.ts";
+import { FEATURE_BULLET_FIELDS, FEATURE_ENEMY_FIELDS, FEATURE_GAME_FIELDS, FEATURE_PLAYER_FIELDS } from "../feature-fields.ts";
 import { KNOWN_ENABLED_FEATURES } from "../types.ts";
 import type { EnabledFeature, GameDefinition } from "../types.ts";
 import {
@@ -52,7 +52,9 @@ export function validateDefinitionShape(
   }
 
   const shapeErrorCount = errors.length;
-  validateAllowedKeys("GameDefinition", root, ["schemaVersion", "enabledFeatures", "defaultPlayerId", "content"], errors);
+  validateAllowedKeys("GameDefinition", root, [
+    "schemaVersion", "enabledFeatures", "defaultPlayerId", "content", ...Object.keys(FEATURE_GAME_FIELDS),
+  ], errors);
   validateNonEmptyString("schemaVersion", root.schemaVersion, errors);
   validateNonEmptyString("defaultPlayerId", root.defaultPlayerId, errors);
   if (typeof root.schemaVersion === "string" && root.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
@@ -119,6 +121,7 @@ export function validateDefinitionShape(
   validateNonEmptyString("content.version", content.version, errors);
   validateFeatureContentShape(content.features, errors);
   const listedFeatures = new Set<unknown>(Array.isArray(root.enabledFeatures) ? root.enabledFeatures : []);
+  validateFeatureFields("", root, FEATURE_GAME_FIELDS, listedFeatures, errors);
 
   const assetKeys = asRecord(content.assetKeys);
   if (!assetKeys) {
@@ -160,7 +163,8 @@ export function validateDefinitionShape(
   bullets.items.forEach(({ record: bullet, index }) => validateContentItem(
     `content.bullets[${index}]`, "bullet", bullet, errors,
     () => {
-      validateAllowedKeys("bullet", bullet, ["id", "version", "asset", "collision"], errors);
+      validateAllowedKeys("bullet", bullet, ["id", "version", "asset", "collision", ...Object.keys(FEATURE_BULLET_FIELDS)], errors);
+      validateFeatureFields("bullet", bullet, FEATURE_BULLET_FIELDS, listedFeatures, errors);
       validateNonEmptyString("bullet.id", bullet.id, errors);
       validatePositiveInteger("bullet.version", bullet.version, errors);
       validateNonEmptyString("bullet.asset", bullet.asset, errors);

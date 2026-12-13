@@ -1,6 +1,7 @@
 import type { GameFrame } from "@danmaku-kit/core";
 
 import type { GameLifecycleState } from "../lifecycle/game-lifecycle.ts";
+import type { ReplayStatus } from "../lifecycle/replay.ts";
 
 /** 画面中央に出す状態の見出し。 */
 export type HudBanner = Readonly<{
@@ -14,8 +15,31 @@ export type HudView = Readonly<{
   score: number | null;
   grazeCount: number | null;
   lives: number | null;
+  status?: HudStatus;
+  replayLabel?: string;
   banner: HudBanner | null;
 }>;
+
+/** feature が有効な項目だけを 2 行目に表示する。 */
+type HudStatus = Readonly<{
+  bomb: string;
+  affinity: string;
+  switching: boolean;
+  rank: string;
+}>;
+
+function featureStatus(features: GameFrame["state"]["features"]): HudStatus | undefined {
+  if (!features || (features.bombCount === undefined && features.affinity === undefined && features.rank === undefined)) {
+    return undefined;
+  }
+  const guarded = (features.bombInvincibleTicksRemaining ?? 0) > 0;
+  return Object.freeze({
+    bomb: features.bombCount === undefined ? "" : `[X] BOMB ${features.bombCount}${guarded ? " · GUARD" : ""}`,
+    affinity: features.affinity?.toUpperCase() ?? "",
+    switching: (features.affinityCooldownTicksRemaining ?? 0) > 0,
+    rank: features.rank === undefined ? "" : `RANK ${features.rank.toFixed(2)}`,
+  });
+}
 
 /** DOM overlay の HUD。Phaser の scene は描画の実装を知らず、この口を通して HUD を更新する。 */
 export type HudPort = Readonly<{
@@ -36,21 +60,44 @@ const BANNER_BY_STATE: Readonly<Partial<Record<GameLifecycleState, HudBanner>>> 
   gameOver: { title: "GAME OVER", detail: RETURN_TO_TITLE, tone: "danger" },
 });
 
-const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze(["stageStarting", "playing", "paused", "stageCleared", "gameOver"]);
+const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze([
+  "stageStarting", "playing", "paused", "stageCleared", "gameOver", "replayPlayback",
+]);
+
+function bannerFor(lifecycle: GameLifecycleState, replay: ReplayStatus): HudBanner | null {
+  const banner = BANNER_BY_STATE[lifecycle];
+  if (!banner || !replay) {
+    return banner ?? null;
+  }
+  if (lifecycle === "title") {
+    return { ...banner, detail: "Enter to start  ·  V to replay last run" };
+  }
+  if (lifecycle === "paused" && replay === "playback") {
+    return { ...banner, title: "REPLAY PAUSED", detail: "P or Esc to resume  ·  Enter for title" };
+  }
+  if (lifecycle === "stageCleared" || lifecycle === "gameOver") {
+    const title = replay === "playback" ? `REPLAY · ${banner.title}` : banner.title;
+    return { ...banner, title, detail: "Enter for title  ·  V to replay" };
+  }
+  return banner;
+}
 
 /**
  * lifecycle と最新の `GameFrame` から HUD の内容を決める（design 5.5）。
  *
  * score、graze、lives は `GameFrame.state` を正本にし、event から数え直さない。graze が無効か 0 回なら欄を出さない。
  */
-export function buildHudView(lifecycle: GameLifecycleState, frame: GameFrame | null): HudView {
+export function buildHudView(lifecycle: GameLifecycleState, frame: GameFrame | null, replay: ReplayStatus = null): HudView {
   const inStage = frame !== null && STAGE_STATES.includes(lifecycle);
   const grazeCount = inStage ? frame.state.features?.grazeCount ?? 0 : 0;
+  const status = inStage ? featureStatus(frame.state.features) : undefined;
   return Object.freeze({
     score: inStage ? frame.state.score : null,
+    ...(status ? { status } : {}),
     grazeCount: grazeCount > 0 ? grazeCount : null,
     lives: inStage ? frame.state.player.lives : null,
-    banner: BANNER_BY_STATE[lifecycle] ?? null,
+    ...(lifecycle === "replayPlayback" ? { replayLabel: "REPLAY  ·  P Pause  ·  Enter Title" } : {}),
+    banner: bannerFor(lifecycle, replay),
   });
 }
 

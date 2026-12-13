@@ -23,14 +23,14 @@ export function createContentSourceIndex(
       if (schemaPath === "content.version") {
         return context(gameDefinition, ["contentVersion"], "gameDefinition", schemaPath);
       }
-      if (schemaPath === "schemaVersion" || schemaPath === "enabledFeatures" || schemaPath === "defaultPlayerId") {
+      if (["schemaVersion", "enabledFeatures", "defaultPlayerId", "defaultAffinityRulesId", "defaultRankRuleId"].includes(schemaPath)) {
         return context(gameDefinition, parseSourcePath(schemaPath), "gameDefinition", schemaPath);
       }
       if (schemaPath.startsWith("content.assetKeys")) {
         return context(assetManifest, ["assets"], "assetManifest", schemaPath);
       }
 
-      const contentMatch = /^content\.(players|stages|enemies|bullets|playerShots|patterns|paths|features\.pickups)(?:\[(\d+)\])?(?:\.(.*))?$/
+      const contentMatch = /^content\.(players|stages|enemies|bullets|playerShots|patterns|paths|features\.(?:pickups|bombs|affinities|rankRules))(?:\[(\d+)\])?(?:\.(.*))?$/
         .exec(schemaPath);
       if (contentMatch?.[2] !== undefined) {
         const collection = contentMatch[1] as ContentCollectionName;
@@ -61,7 +61,7 @@ export function createContentSourceIndex(
         }
       }
 
-      const genericMatch = /^(playerShot|player|stage|enemy|bullet|pattern|path|pickup)(?:\.(.*))?$/.exec(schemaPath);
+      const genericMatch = /^(playerShot|player|stage|enemy|bullet|pattern|path|pickup|bomb|affinity|rank)(?:\.(.*))?$/.exec(schemaPath);
       if (genericMatch) {
         const collection = singularToCollection(genericMatch[1]!);
         const source = collectionSources.find((item) => item.collection === collection);
@@ -113,6 +113,9 @@ function singularToCollection(value: string): ContentCollectionName {
     case "playerShot": return "playerShots";
     case "pattern": return "patterns";
     case "path": return "paths";
+    case "bomb": return "features.bombs";
+    case "affinity": return "features.affinities";
+    case "rank": return "features.rankRules";
     case "pickup": return "features.pickups";
     default: return "players";
   }
@@ -150,6 +153,9 @@ function collectionToSingular(collection: ContentCollectionName): string {
     case "playerShots": return "playerShot";
     case "patterns": return "pattern";
     case "paths": return "path";
+    case "features.bombs": return "bomb";
+    case "features.affinities": return "affinity";
+    case "features.rankRules": return "rank";
     case "features.pickups": return "pickup";
   }
 }

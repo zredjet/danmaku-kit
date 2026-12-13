@@ -150,11 +150,8 @@ import type { SerializedPlayerShotRuntimeEntityState } from "@danmaku-kit/core";
 // @ts-expect-error test-only hook factory is not part of the root public contract.
 import { createDanmakuCoreWithTestingHooksForTest } from "@danmaku-kit/core";
 
-// @ts-expect-error replay playback API is not part of the Phase 1B root public contract.
+// @ts-expect-error createReplayPlayback belongs to LoadedGame.
 import { createReplayPlayback } from "@danmaku-kit/core";
-
-// @ts-expect-error replay playback session is not part of the Phase 1B root public contract.
-import type { ReplayPlayback } from "@danmaku-kit/core";
 
 // @ts-expect-error runtime timing diagnostics are not replay metadata.
 import type { RuntimeDroppedTicks } from "@danmaku-kit/core";
@@ -308,7 +305,7 @@ void (undefined as unknown as SerializedEnemyBulletRuntimeEntityState);
 void (undefined as unknown as SerializedPlayerShotRuntimeEntityState);
 void RUNTIME_ENTITY_KINDS;
 void (undefined as unknown as RuntimeEntityKind);
-void (undefined as unknown as ReplayPlayback);
+void createReplayPlayback;
 void (undefined as unknown as RuntimeDroppedTicks);
 void (undefined as unknown as EnemyRuntimeEntity);
 void (undefined as unknown as EnemyBulletRuntimeEntity);

@@ -13,6 +13,9 @@ type CollisionResolutionOptions = Readonly<{
   beforePlayerHit?(query: (radius: number) => readonly Readonly<{ id: number; collisionRadius: number; distanceSquared: number }>[]): void;
   /** debug serializer を登録した test session だけ true にする。省略時は計測せず hot path に counter を作らない。 */
   collectMetrics?: boolean;
+  protectedPlayer?: boolean;
+  enemyDamage?: number;
+  shotMultiplier?(enemyId: string): number;
   playerInvincibleTicksAfterHit: number;
   score: number;
   tick: number;
@@ -55,7 +58,7 @@ export function resolveCollisionAndScoring(
   const enemyGrid = new CollisionGrid(getEnemies(workingEntities));
   const player = findPlayer(workingEntities);
   const playerWasInvincibleAtTickStart = Boolean(player && player.invincibleTicksRemaining > 0);
-  if (player && player.invincibleTicksRemaining === 0) {
+  if (player && !options.protectedPlayer && player.invincibleTicksRemaining === 0) {
     const bulletGrid = new CollisionGrid(getEnemyBullets(workingEntities));
     options.beforePlayerHit?.((radius) => {
       const candidates = queryCandidates(bulletGrid, player, metrics, radius);
@@ -86,19 +89,38 @@ export function resolveCollisionAndScoring(
     workingEntities = decrementPlayerInvincibility(workingEntities);
   }
 
-  const shotHits = resolvePlayerShotEnemyHits(workingEntities, enemyGrid, destroyedEntityIds, metrics);
+  function defeat(enemy: EnemyRuntimeEntity) {
+    destroyedEntityIds.add(enemy.id);
+    score += enemy.scoreOnKill;
+    events.push(buildEntityDestroyedEvent(options.tick, enemy, "defeated"));
+    events.push(buildScoreChangedEvent(options.tick, enemy, enemy.scoreOnKill, score));
+  }
+
+  const shotHits = resolvePlayerShotEnemyHits(workingEntities, enemyGrid, destroyedEntityIds, metrics, options.shotMultiplier);
   for (const hit of shotHits) {
     destroyedEntityIds.add(hit.shot.id);
     events.push(buildEntityDestroyedEvent(options.tick, hit.shot, "collision"));
 
     if (hit.enemyAfterDamage.hp <= 0) {
-      destroyedEntityIds.add(hit.enemy.id);
-      score += hit.enemy.scoreOnKill;
-      events.push(buildEntityDestroyedEvent(options.tick, hit.enemy, "defeated"));
-      events.push(buildScoreChangedEvent(options.tick, hit.enemy, hit.enemy.scoreOnKill, score));
+      defeat(hit.enemy);
     } else {
       workingEntities = replaceEntity(workingEntities, hit.enemyAfterDamage);
     }
+  }
+
+  // 通常弾で生き残った敵だけに、残った HP から追加ダメージを引く。撃破、得点、drop は同じ経路を通す。
+  const damage = options.enemyDamage ?? 0;
+  if (damage > 0) {
+    workingEntities = workingEntities.map((entity) => {
+      if (entity.kind !== "enemy" || destroyedEntityIds.has(entity.id)) {
+        return entity;
+      }
+      if (entity.hp <= damage) {
+        defeat(entity);
+        return entity;
+      }
+      return Object.freeze({ ...entity, hp: entity.hp - damage });
+    });
   }
 
   return Object.freeze({
@@ -131,6 +153,7 @@ function resolvePlayerShotEnemyHits(
   enemyGrid: CollisionGrid<EnemyRuntimeEntity>,
   destroyedEntityIds: ReadonlySet<number>,
   metrics: CollisionMetrics | null,
+  multiplier: CollisionResolutionOptions["shotMultiplier"],
 ): Array<Readonly<{
   enemy: EnemyRuntimeEntity;
   enemyAfterDamage: EnemyRuntimeEntity;
@@ -158,7 +181,7 @@ function resolvePlayerShotEnemyHits(
     const enemyAfterDamage = Object.freeze({
       ...enemy,
       position: Object.freeze({ x: enemy.position.x, y: enemy.position.y }),
-      hp: enemy.hp - shot.damage,
+      hp: enemy.hp - shot.damage * (multiplier?.(enemy.definitionId) ?? 1),
     });
     enemiesById.set(enemy.id, enemyAfterDamage);
     hits.push(Object.freeze({ enemy, enemyAfterDamage, shot }));

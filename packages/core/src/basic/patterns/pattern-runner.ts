@@ -1,3 +1,4 @@
+import { adjustedWait } from "./pattern-modifiers.ts";
 import type { PatternId } from "../content/types.ts";
 import type { EntityId } from "../simulation/entity.ts";
 import type { PatternProgram, PatternRun } from "./pattern-program.ts";
@@ -47,7 +48,7 @@ export function createEnemyPatternRunner(enemyId: EntityId, patternId: PatternId
  * 次の run まで 2 tick 以上残っていれば待ち tick を 1 減らすだけにし、それ以外は cursor から次の `wait` か末尾まで命令を実行する。
  * `wait: N` で止まった run の次の run は N tick 後に実行する。
  */
-export function advancePatternRunner(program: PatternProgram, state: PatternRunnerState): PatternRunnerAdvance {
+export function advancePatternRunner(program: PatternProgram, state: PatternRunnerState, frequency = 1): PatternRunnerAdvance {
   if (state.waitRemaining > 1) {
     return Object.freeze({
       state: Object.freeze({ cursor: state.cursor, waitRemaining: state.waitRemaining - 1 }),
@@ -58,13 +59,13 @@ export function advancePatternRunner(program: PatternProgram, state: PatternRunn
   if (!run) {
     throw new RangeError("pattern runner cursor must be a run start of the program");
   }
-  return Object.freeze({ state: patternRunnerStateAfterRun(program, run), run });
+  return Object.freeze({ state: patternRunnerStateAfterRun(program, run, frequency), run });
 }
 
 /** run を実行した tick の終わりの runner state を返す。末尾まで実行した runner は cursor を命令数にして止まる。 */
-export function patternRunnerStateAfterRun(program: PatternProgram, run: PatternRun): PatternRunnerState {
+export function patternRunnerStateAfterRun(program: PatternProgram, run: PatternRun, frequency = 1): PatternRunnerState {
   return run.next
-    ? Object.freeze({ cursor: run.next.cursor, waitRemaining: run.next.waitTicks })
+    ? Object.freeze({ cursor: run.next.cursor, waitRemaining: adjustedWait(run.next.waitTicks, frequency) })
     : Object.freeze({ cursor: program.length, waitRemaining: 0 });
 }
 

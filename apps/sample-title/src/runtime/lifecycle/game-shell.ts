@@ -5,6 +5,7 @@ import type {
   GameFrame,
   InputFrame,
   LoadedGame,
+  ReplayPlayback,
   SerializedGameState,
   StartStageOptions,
 } from "@danmaku-kit/core";
@@ -13,6 +14,7 @@ import type { BrowserReplayRecord } from "../debug/browser-replay-record.ts";
 import type { KeyboardInputAdapter, KeyboardInputEvent } from "../input/keyboard-input.ts";
 import type { UiActionId } from "../input/key-bindings.ts";
 import { StageLoop } from "../loop/stage-loop.ts";
+import { playbackLoop, recordPlayback, type ReplayStatus } from "./replay.ts";
 import {
   INITIAL_GAME_LIFECYCLE,
   transitionLifecycle,
@@ -25,7 +27,7 @@ type ShellInput = Pick<KeyboardInputAdapter, "handleKeyEvent" | "sampleTicks" | 
 
 /** stage を始める content。dev server の hot reload で `replaceContent()` が差し替える。 */
 export type GameShellContent = Readonly<{
-  loadedGame: Pick<LoadedGame, "startStage">;
+  loadedGame: Pick<LoadedGame, "startStage"> & Partial<Pick<LoadedGame, "createReplayPlayback">>;
   /** title から始める stage。seed は stage を始めるたびに `nextSeed()` で決める。 */
   stage: Omit<StartStageOptions, "seed">;
 }>;
@@ -36,7 +38,7 @@ export type GameShellOptions = GameShellContent & Readonly<{
   startDurationMs?: number;
   /** debug overlay（collider と debug HUD）を最初から表示するか。`toggleDebug` で切り替える。 */
   debugOverlay?: boolean;
-  /** stage ごとに Core が受け付けた入力を残し、`replayRecord()` で返せるようにする。dev / test build だけで使う。 */
+  /** stage ごとに Core が受け付けた入力を残して再生できるようにする。 */
   recordInputs?: boolean;
 }>;
 
@@ -45,6 +47,8 @@ export type GameShellStep =
   | Readonly<{
     ok: true;
     lifecycle: GameLifecycle;
+    /** HUD で再生を案内するための状態。再生からの一時停止と終了時も playback のまま。 */
+    replay: ReplayStatus;
     /** 現在の stage の seed。stage の外（loading、title）では null。 */
     seed: string | null;
     /** 現在の stage の difficulty。stage の外では null。 */
@@ -65,8 +69,8 @@ export type GameShellStep =
   | Readonly<{ ok: false; errors: readonly CoreError[] }>;
 
 type ActiveStage = {
+  readonly replay: boolean;
   readonly start: Readonly<StartStageOptions>;
-  readonly seed: string;
   readonly loop: StageLoop;
   readonly timer: StageStartTimer;
   frame: GameFrame | null;
@@ -79,7 +83,8 @@ const NO_EVENTS: readonly GameEvent[] = Object.freeze([]);
  * lifecycle（design 6）に沿って title、stage 開始演出、stage、pause、stage 終了を進める Runtime shell。Phaser に依存しない。
  *
  * render frame ごとに UI action を lifecycle の出来事へ変え（`pause` は pause の切り替え、`confirm` は title で stage 開始、
- * stageCleared / gameOver で title へ戻る）、`stageStarting` では開始演出の timer を、`playing` では stage loop を進める。stage が
+ * stageCleared / gameOver と再生中で title へ戻る）。`stageStarting` では開始演出の timer を、
+ * `playing` / `replayPlayback` では実入力 / 記録済み入力で stage loop を進める。stage が
  * 終わった frame で `stageCleared` / `gameOver` へ移る。lifecycle が入力を捨てる遷移では入力と loop の accumulator を捨て、
  * focus lost では開始演出の timer を focus が戻るまで止める。stage は title から始めるたびに新しい seed で作り直す。`toggleDebug` は lifecycle を
  * 変えず、どの状態でも debug overlay の表示を切り替える。
@@ -89,6 +94,7 @@ export class GameShell {
   #content: GameShellContent;
   #lifecycle: GameLifecycle = INITIAL_GAME_LIFECYCLE;
   #stage: ActiveStage | null = null;
+  #recording: ReplayPlayback | null = null;
   #stageChanged = false;
   #failure: Extract<GameShellStep, { ok: false }> | null = null;
   #debugOverlay: boolean;
@@ -115,7 +121,7 @@ export class GameShell {
 
   /** 現在の stage の seed。stage の外では null。 */
   get seed(): string | null {
-    return this.#stage?.seed ?? null;
+    return this.#stage?.start.seed ?? null;
   }
 
   /** 現在の stage で直近に実行した tick の frame。 */
@@ -162,6 +168,8 @@ export class GameShell {
    * Core の error で止まった後は何もしない（呼び出し側は page を読み込み直す）。
    */
   replaceContent(content: GameShellContent): void {
+    this.#stageChanged ||= this.#recording !== null;
+    this.#recording = null;
     this.#content = content;
     this.#apply({ type: "contentReloaded" });
   }
@@ -170,6 +178,7 @@ export class GameShell {
    * Preview（design 19）の restart。以後の stage は `content` で始め、stage の中なら始め直し、title なら stage を始める。
    */
   startOrRestart(content: GameShellContent): void {
+    this.#recording = null;
     this.#content = content;
     this.#apply(this.#lifecycle.state === "title" ? { type: "startRequested" } : { type: "contentReloaded" });
   }
@@ -267,7 +276,7 @@ export class GameShell {
           this.#apply({ type: "pauseToggled" });
         }
       }
-    } else if (!this.#failure && stage && this.#lifecycle.state === "playing") {
+    } else if (!this.#failure && stage && (this.#lifecycle.state === "playing" || this.#lifecycle.state === "replayPlayback")) {
       // pause 中の 1 tick 送りで終わった stage は、終わった後の tick を Core に渡さずに終わりへ進める。
       const step = endedStatus(stage.frame) === null ? stage.loop.advance(deltaMs) : null;
       if (step && !step.ok) {
@@ -281,6 +290,9 @@ export class GameShell {
         }
         const status = endedStatus(stage.frame);
         if (status !== null) {
+          if (!stage.replay && this.#content.loadedGame.createReplayPlayback) {
+            this.#recording = recordPlayback(stage.start.seed, stage.loop);
+          }
           this.#apply({ type: "stageEnded", outcome: status });
         }
       }
@@ -294,7 +306,8 @@ export class GameShell {
     return Object.freeze({
       ok: true,
       lifecycle: this.#lifecycle,
-      seed: current?.seed ?? null,
+      replay: current?.replay ? "playback" : this.#recording ? "available" : null,
+      seed: current?.start.seed ?? null,
       difficulty: current?.start.difficulty ?? null,
       frame: current?.frame ?? null,
       latestInput: current?.latestInput ?? null,
@@ -310,13 +323,13 @@ export class GameShell {
     switch (action) {
       case "pause":
         return { type: "pauseToggled" };
+      case "replay":
+        return this.#recording ? { type: "replayRequested" } : null;
       case "confirm":
         if (this.#lifecycle.state === "title") {
           return { type: "startRequested" };
         }
-        return this.#lifecycle.state === "stageCleared" || this.#lifecycle.state === "gameOver"
-          ? { type: "returnToTitle" }
-          : null;
+        return { type: "returnToTitle" };
     }
   }
 
@@ -339,40 +352,41 @@ export class GameShell {
     if (next === previous && event.type !== "contentReloaded") {
       return;
     }
-    if (next === "stageStarting") {
-      this.#startStage();
-    } else if (next === "title") {
+    if (next === "title") {
       this.#stageChanged ||= this.#stage !== null;
       this.#stage = null;
+      this.#steppedEvents = [];
+      this.#steppedTicks = 0;
+    } else if (next === "stageStarting") {
+      const start = Object.freeze({ ...this.#content.stage, seed: this.#options.nextSeed() });
+      const session = this.#content.loadedGame.startStage(start);
+      if (!session.ok) {
+        this.#failure = Object.freeze({ ok: false, errors: Object.freeze([...session.errors]) });
+        return;
+      }
+      const loop = new StageLoop(session.value, this.#options.input, { recordInputs: this.#options.recordInputs ?? false });
+      this.#activate(start, loop, false);
+    } else if (next === "replayPlayback" && event.type === "replayRequested") {
+      // replayRequested は再生 API を持つ game の記録があるときにだけ発生する。
+      const recording = this.#recording!;
+      const session = this.#content.loadedGame.createReplayPlayback!(recording);
+      if (!session.ok) {
+        this.#failure = session;
+        return;
+      }
+      const start = Object.freeze({ ...this.#content.stage, seed: recording.metadata.seed });
+      this.#activate(start, playbackLoop(session.value, recording), true);
     }
   }
 
-  #createStartTimer(): StageStartTimer {
+  #activate(start: Readonly<StartStageOptions>, loop: StageLoop, replay: boolean): void {
     const timer = new StageStartTimer(this.#options.startDurationMs ?? STAGE_START_DURATION_MS);
     if (this.#focusLost) {
       timer.suspend();
     }
-    return timer;
-  }
-
-  #startStage(): void {
     this.#steppedEvents = [];
     this.#steppedTicks = 0;
-    const seed = this.#options.nextSeed();
-    const start = Object.freeze({ ...this.#content.stage, seed });
-    const session = this.#content.loadedGame.startStage(start);
-    if (!session.ok) {
-      this.#failure = Object.freeze({ ok: false, errors: Object.freeze([...session.errors]) });
-      return;
-    }
-    this.#stage = {
-      start,
-      seed,
-      loop: new StageLoop(session.value, this.#options.input, { recordInputs: this.#options.recordInputs ?? false }),
-      timer: this.#createStartTimer(),
-      frame: null,
-      latestInput: null,
-    };
+    this.#stage = { replay, start, loop, timer, frame: null, latestInput: null };
     this.#stageChanged = true;
   }
 }

@@ -8,8 +8,9 @@ import type { GameDefinition, PickupDefinition } from "@danmaku-kit/core";
  */
 export function collectDefinitionAssets(definition: GameDefinition): ReadonlyMap<string, string> {
   const { players, enemies, bullets, playerShots } = definition.content;
+  const bombs = definition.enabledFeatures.includes("bomb") ? definition.content.features?.bombs ?? [] : [];
   return new Map<string, string>(
-    [...players, ...enemies, ...bullets, ...playerShots, ...enabledPickups(definition)].map((item) => [item.id, item.asset]),
+    [...players, ...enemies, ...bullets, ...playerShots, ...enabledPickups(definition), ...bombs].map((item) => [item.id, item.asset]),
   );
 }
 

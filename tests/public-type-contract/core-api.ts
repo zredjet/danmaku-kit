@@ -11,7 +11,11 @@ import type {
   DanmakuCoreOptions,
   InputFrame,
   LoadedGame,
+  ReplayFrame,
+  ReplayPlayback,
+  ReplaySession,
   SerializedGameState,
+  SerializedReplayPlaybackState,
   StageSession,
   StartStageOptions,
 } from "@danmaku-kit/core";
@@ -70,6 +74,11 @@ const restoreContentMismatchErrorCode: CoreErrorCode = "state.contentMismatch";
 const restoreFeatureMismatchErrorCode: CoreErrorCode = "state.featureMismatch";
 const restorePrngInvalidErrorCode: CoreErrorCode = "state.prngInvalid";
 const restoreRegistryInvalidErrorCode: CoreErrorCode = "state.registryInvalid";
+const replayErrors: readonly CoreErrorCode[] = [
+  "replay.metadataInvalid", "replay.incompatible", "replay.invalidInputs", "replay.truncated",
+  "replay.extraInputs", "replay.invalidCheckpoint", "replay.ended",
+];
+void replayErrors;
 
 const startOptions: StartStageOptions = {
   stageId: "stage.stage_01",
@@ -77,8 +86,23 @@ const startOptions: StartStageOptions = {
   seed: "seed-1",
 };
 
+declare const recording: ReplayPlayback;
 if (loaded.ok) {
   const publicLoadedGame: LoadedGame = loaded.value;
+  const replay: CoreResult<ReplaySession> = publicLoadedGame.createReplayPlayback(recording);
+  if (replay.ok) {
+    const frame: CoreResult<ReplayFrame> = replay.value.tick();
+    const state: CoreResult<SerializedReplayPlaybackState> = replay.value.serialize();
+    if (state.ok) {
+      const resumed: CoreResult<ReplaySession> = publicLoadedGame.restoreReplayPlayback(recording, state.value);
+      void resumed;
+    }
+    void frame;
+    // @ts-expect-error playback accepts only recorded inputs.
+    replay.value.tick(input);
+  }
+  // @ts-expect-error a stage snapshot has no replay cursor.
+  publicLoadedGame.restoreReplayPlayback(recording, serializedInitialGameState);
   const restoredFromPublicLoaded: CoreResult<StageSession> = publicLoadedGame.restore(serializedInitialGameState);
   void restoredFromPublicLoaded;
 

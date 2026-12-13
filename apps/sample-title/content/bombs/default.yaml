@@ -1,0 +1,20 @@
+id: bomb.default
+version: 1
+asset: fx.bomb.default
+cost: 1
+inventory:
+  initialBombs: 3
+  maxBombs: 3
+  refill:
+    type: none
+invincibleTicks: 90
+effects:
+  - type: clearBullets
+    target: enemyBullet
+    radius: fullScreen
+    scorePerBullet: 10
+  - type: damageEnemies
+    damage: 30
+    radius: fullScreen
+  - type: emitEvent
+    event: bombUsed

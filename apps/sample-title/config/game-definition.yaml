@@ -1,4 +1,6 @@
 schemaVersion: "1"
-enabledFeatures: [graze, pickup]
+enabledFeatures: [bomb, graze, affinity, rank, pickup]
 defaultPlayerId: player.default
-contentVersion: sample-title@content.12
+defaultAffinityRulesId: affinity.colors
+defaultRankRuleId: rank.default
+contentVersion: sample-title@content.13

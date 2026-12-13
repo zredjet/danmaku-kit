@@ -1,6 +1,9 @@
 import { createDanmakuCore } from "@danmaku-kit/core";
+import { affinityFeature } from "@danmaku-kit/core/features/affinity";
+import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
+import { rankFeature } from "@danmaku-kit/core/features/rank";
 import gameDefinition, { assetManifest } from "virtual:sample-title/game-definition";
 
 import { installDebugStateHook } from "./debug/debug-state-hook.ts";
@@ -9,6 +12,7 @@ import { planAssetLoads, type AssetStatus } from "./runtime/assets/asset-loading
 import { PHASE_2A_AUDIO_STATUS } from "./runtime/audio/audio-status.ts";
 import { CONTENT_UPDATE_EVENT, type ContentUpdate } from "./runtime/content/content-update.ts";
 import { decideHotReload } from "./runtime/content/hot-reload.ts";
+import { keyBindingsFor } from "./runtime/input/key-bindings.ts";
 import { KeyboardInputAdapter } from "./runtime/input/keyboard-input.ts";
 import { GameShell } from "./runtime/lifecycle/game-shell.ts";
 import { selectStartStage } from "./runtime/lifecycle/stage-difficulty.ts";
@@ -35,7 +39,7 @@ const viewport = fitStageToViewport({ container: parent, stageRoot });
 const initialLayout = viewport.layout();
 
 // sample content が使う feature を登録する（`config/game-definition.yaml` の `enabledFeatures`）。
-const core = createDanmakuCore({ features: [grazeFeature, pickupFeature] });
+const core = createDanmakuCore({ features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature] });
 const loaded = core.load(gameDefinition);
 if (!loaded.ok) {
   // content plugin が同じ Core で検証済みのため、ここで失敗するのは Core と content の組み合わせ自体の不整合だけになる。
@@ -70,11 +74,11 @@ const shell = new GameShell({
   ...(previewStart?.content ?? { loadedGame: loaded.value, stage }),
   // Preview は seed を panel で変えるまで同じ seed で始め直し、同じ再生を繰り返せるようにする。
   nextSeed: () => previewSelection?.seed ?? requestedSeed ?? createRandomSeed(),
-  input: new KeyboardInputAdapter(),
+  input: new KeyboardInputAdapter(keyBindingsFor(gameDefinition)),
   // dev server では debug overlay を最初から出す。どの build でも ` / F3 で切り替えられる。
   debugOverlay: import.meta.env.DEV,
-  // browser の入力を Node の headless replay で再生できるよう、dev と test build だけ Core へ渡した入力を残す。
-  recordInputs: import.meta.env.MODE !== "production",
+  // 本番でも最後に終えたステージを再生する。window の debug hook は dev / test 限定のまま。
+  recordInputs: true,
 });
 
 let assetStatus: AssetStatus = "loading";
@@ -105,6 +109,7 @@ const game = startSampleTitleGame({
     shell,
     hud,
     collisionRadii: collectCollisionRadii(gameDefinition),
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     versionLabel: () => `danmaku-kit core ${core.coreVersion} / content ${current.definition.content.version}`,
     audioStatus: PHASE_2A_AUDIO_STATUS,
   },

@@ -12,6 +12,8 @@ import {
   patternRunAt,
   patternRunnerStateAt,
 } from "../../patterns/pattern-schedule.ts";
+import { adjustedSpeed } from "../../patterns/pattern-modifiers.ts";
+import type { PatternModifiers } from "../../shared/pattern-modifiers.ts";
 import type { PatternSchedule } from "../../patterns/pattern-schedule.ts";
 import { coreError, okResult } from "../../result.ts";
 import type { CoreResult } from "../../result.ts";
@@ -34,6 +36,7 @@ export type RestorePatternFireSource = Readonly<{
   spawnPosition: Vector2;
   segments: readonly PathSegmentDefinition[];
   schedule: PatternSchedule;
+  modifiers?: PatternModifiers;
   lastFireElapsedTicks: number;
 }>;
 
@@ -51,14 +54,24 @@ export type RestorePatternRunnerStateInput = Readonly<{
 }>;
 
 /** program ごとの時刻表。program は load した content が持つ不変の値なので、同じ program の spawn で共有する。 */
-const schedulesByProgram = new WeakMap<PatternProgram, PatternSchedule>();
+const schedulesByProgram = new WeakMap<PatternProgram, Map<number, PatternSchedule>>();
 
-function scheduleOf(program: PatternProgram): PatternSchedule {
-  let schedule = schedulesByProgram.get(program);
-  if (!schedule) {
-    schedule = createPatternSchedule(program);
-    schedulesByProgram.set(program, schedule);
+/** 倍率は保存データごとに異なる。直近の時刻表だけを共有し、ロード済みの program に全履歴を残さない。 */
+function scheduleOf(program: PatternProgram, frequency = 1): PatternSchedule {
+  let schedules = schedulesByProgram.get(program);
+  if (!schedules) {
+    schedules = new Map();
+    schedulesByProgram.set(program, schedules);
   }
+  const existing = schedules.get(frequency);
+  if (existing) {
+    return existing;
+  }
+  const schedule = createPatternSchedule(program, frequency);
+  if (schedules.size >= 16) {
+    schedules.delete(schedules.keys().next().value!);
+  }
+  schedules.set(frequency, schedule);
   return schedule;
 }
 
@@ -68,11 +81,13 @@ export function createRestorePatternFireSource(
   program: PatternProgram,
   segments: readonly PathSegmentDefinition[],
   expectedTick: number,
+  modifiers?: PatternModifiers,
 ): RestorePatternFireSource {
   return Object.freeze({
     ...spawn,
     segments,
-    schedule: scheduleOf(program),
+    modifiers,
+    schedule: scheduleOf(program, modifiers?.frequency),
     lastFireElapsedTicks: Math.min(
       expectedTick - 1 - spawn.spawnTick,
       resolveLastAliveElapsedTicks(spawn.spawnPosition, segments),
@@ -120,7 +135,8 @@ export function takeRestorePatternBullet(
     for (const [fireIndex, fire] of run.fires.entries()) {
       for (const [bulletIndex, planned] of fire.bullets.entries()) {
         position += 1;
-        if (position <= lastMatched || fire.bullet !== bullet.definitionId || !isPatternBulletVelocity(fire, planned, bullet.velocity)) {
+        if (position <= lastMatched || fire.bullet !== bullet.definitionId
+          || !isPatternBulletVelocity(fire, planned, bullet.velocity, source.modifiers)) {
           continue;
         }
         lastMatchedPositions.set(groupKey, position);
@@ -189,12 +205,15 @@ function resolveLastAliveElapsedTicks(spawnPosition: Vector2, segments: readonly
  * 固定角度の弾は速度が完全に決まる。`aim: player` の基準の向きは発射した tick の自機の位置で決まり、自機の位置は入力の履歴による
  * ため、表のどれかの向きに speed を掛けた速度であることだけを確かめる。
  */
-function isPatternBulletVelocity(fire: PatternFireCommand, planned: PatternFireBullet, velocity: Vector2): boolean {
+function isPatternBulletVelocity(
+  fire: PatternFireCommand, planned: PatternFireBullet, velocity: Vector2, modifiers?: PatternModifiers,
+): boolean {
+  const speed = adjustedSpeed(planned.speed, modifiers);
   if (fire.direction.kind === "angle") {
-    return isSameRestorePosition(resolvePatternBulletVelocity(fire.direction.angleSteps + planned.offsetSteps, planned.speed), velocity);
+    return isSameRestorePosition(resolvePatternBulletVelocity(fire.direction.angleSteps + planned.offsetSteps, speed), velocity);
   }
   const steps = angleStepsOfVector(velocity);
   return [steps - 1, steps, steps + 1].some((candidate) => (
-    isSameRestorePosition(resolvePatternBulletVelocity(candidate, planned.speed), velocity)
+    isSameRestorePosition(resolvePatternBulletVelocity(candidate, speed), velocity)
   ));
 }

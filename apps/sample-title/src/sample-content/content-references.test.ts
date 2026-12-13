@@ -23,7 +23,7 @@ test("validates the sample content without diagnostics", async () => {
 });
 
 test("reaches every definition and asset from stage 1 and the default player", async () => {
-  const { content, defaultPlayerId } = await loadSampleTitleDefinition();
+  const { content, defaultPlayerId, defaultAffinityRulesId, defaultRankRuleId } = await loadSampleTitleDefinition();
   const timeline = content.stages.flatMap((stage) => stage.timeline.map((step) => step.action));
   const patterns = content.patterns.filter((pattern) => timeline.some((action) => action.pattern === pattern.id));
   const player = content.players.find((candidate) => candidate.id === defaultPlayerId)!;
@@ -46,10 +46,14 @@ test("reaches every definition and asset from stage 1 and the default player", a
   const enemies = content.enemies.filter((enemy) => used.enemies.includes(enemy.id));
   const droppedPickups = enemies.flatMap((enemy) => (enemy.drops ?? []).map((drop) => drop.pickup));
   const pickups = content.features?.pickups ?? [];
-  const definitions = [...content.players, ...content.enemies, ...content.bullets, ...content.playerShots, ...pickups];
+  const bombs = content.features?.bombs ?? [];
+  const definitions = [...content.players, ...content.enemies, ...content.bullets, ...content.playerShots, ...pickups, ...bombs];
 
   assert.deepEqual(unused, { stages: [], enemies: [], paths: [], patterns: [], bullets: [], players: [], playerShots: [] });
   assert.deepEqual(pickups.map((pickup) => pickup.id).filter((id) => !droppedPickups.includes(id)), []);
+  assert.deepEqual(bombs.map((bomb) => bomb.id), [player.bomb?.definition]);
+  assert.deepEqual(content.features?.affinities?.map((rule) => rule.id), [defaultAffinityRulesId]);
+  assert.deepEqual(content.features?.rankRules?.map((rule) => rule.id), [defaultRankRuleId]);
   assert.deepEqual(
     content.assetKeys.keys.filter((key) => !definitions.some((definition) => definition.asset === key)),
     [],

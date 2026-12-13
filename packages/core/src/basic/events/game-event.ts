@@ -1,5 +1,5 @@
 import { deepFreezeClone } from "../shared/immutable.ts";
-import type { BulletId, EnemyId, PathId, PatternId, PickupId, PlayerId, PlayerShotId, StageId } from "../content/types.ts";
+import type { BombId, BulletId, EnemyId, PathId, PatternId, PickupId, PlayerId, PlayerShotId, StageId } from "../content/types.ts";
 import type { EntityId } from "../simulation/entity.ts";
 
 type EnemyBulletSpawnedEventItem = Readonly<{
@@ -79,6 +79,12 @@ export type GameEvent =
     }>;
   }>
   | EntityDestroyedEvent
+  | Readonly<{ type: "bombUsed"; tick: number; bombId: BombId; bombCount: number }>
+  | Readonly<{ type: "bulletsCleared"; tick: number; bulletIds: readonly [EntityId, ...EntityId[]] }>
+  | Readonly<{ type: "bulletsAbsorbed"; tick: number; bulletIds: readonly [EntityId, ...EntityId[]] }>
+  | Readonly<{ type: "affinitySwitched"; tick: number; affinity: string }>
+  | Readonly<{ type: "rankChanged"; tick: number; rank: number }>
+  | Readonly<{ type: "scoreChanged"; reason: "bombClear"; tick: number; delta: number; total: number }>
   | Readonly<{
     /** 被弾判定の直前に、かすめた敵弾を id 昇順でまとめて通知する。 */
     type: "playerGrazed";

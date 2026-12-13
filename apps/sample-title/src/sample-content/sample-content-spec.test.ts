@@ -19,10 +19,14 @@ const SILENT_PATTERN_ID: PatternId = "pattern.spec_silent";
 type Spec = Readonly<{
   stage: string;
   difficulties: readonly Difficulty[];
-  player: Readonly<{ id: string; movement: unknown; collision: unknown; graze: unknown; life: unknown; shot: string }>;
+  player: Readonly<{
+    id: string; movement: unknown; collision: unknown; graze: unknown; life: unknown; shot: string;
+    bomb: unknown; initialAffinity: string; availableAffinities: readonly string[];
+  }>;
+  featureRules: Readonly<{ bomb: unknown; affinity: unknown; rank: unknown }>;
   playerShot: Readonly<{ id: string; collision: unknown; damage: number; fire: unknown; projectile: unknown }>;
-  bullets: Readonly<Record<string, Readonly<{ radius: number }>>>;
-  enemies: Readonly<Record<string, Readonly<{ hp: number; score: number; radius: number; drops: Readonly<Record<string, number>> }>>>;
+  bullets: Readonly<Record<string, Readonly<{ radius: number; affinity: string }>>>;
+  enemies: Readonly<Record<string, Readonly<{ hp: number; score: number; radius: number; affinity: string; drops: Readonly<Record<string, number>> }>>>;
   pickups: Readonly<Record<string, Readonly<{ score: number; collectRadius: number; magnetRadius?: number; velocity: unknown }>>>;
   patterns: Readonly<Record<string, readonly unknown[]>>;
   waves: readonly Readonly<{
@@ -39,7 +43,7 @@ type Spec = Readonly<{
 type Golden = Readonly<{
   seed: string;
   weavePeriodTicks: number;
-  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number }>;
+  end: Readonly<{ tick: number; status: string; score: number; grazeCount: number; lives: number; rank: number }>;
   defeats: readonly Readonly<{ enemy: string }>[];
   pickups: Readonly<{ dropped: number; collected: number; score: number }>;
   grazeTicks: readonly number[];
@@ -52,6 +56,7 @@ const SPEC_KEYS = [
   "bullets",
   "difficulties",
   "enemies",
+  "featureRules",
   "golden",
   "idleClearTick",
   "patterns",
@@ -134,11 +139,19 @@ test("matches the player, shot, bullets, enemies, pickups and patterns of the sp
       movement: player.movement,
       collision: player.collision,
       graze: player.graze,
+      bomb: player.bomb,
+      initialAffinity: player.initialAffinity,
+      availableAffinities: player.availableAffinities,
       life: player.life,
       shot: player.shot.definition,
     },
     spec.player,
   );
+  assert.deepEqual({
+    bomb: byId(content.features?.bombs ?? [], player.bomb!.definition!),
+    affinity: byId(content.features?.affinities ?? [], definition.defaultAffinityRulesId!),
+    rank: byId(content.features?.rankRules ?? [], definition.defaultRankRuleId!),
+  }, spec.featureRules);
   const shot = byId(content.playerShots, player.shot.definition);
   assert.deepEqual(
     { id: shot.id, collision: shot.collision, damage: shot.damage, fire: shot.fire, projectile: shot.projectile },
@@ -147,7 +160,10 @@ test("matches the player, shot, bullets, enemies, pickups and patterns of the sp
   const usedPatterns = content.patterns.filter((pattern) => stage.timeline.some((step) => step.action.pattern === pattern.id));
   const usedBullets = sortedUnique(JSON.stringify(usedPatterns).match(/"bullet\.[^"]+"/gu)?.map((id) => JSON.parse(id) as string) ?? []);
   assert.deepEqual(
-    Object.fromEntries(usedBullets.map((id) => [id, { radius: byId(content.bullets, id).collision.radius }])),
+    Object.fromEntries(usedBullets.map((id) => {
+      const bullet = byId(content.bullets, id);
+      return [id, { radius: bullet.collision.radius, affinity: bullet.affinity ?? "none" }];
+    })),
     spec.bullets,
   );
   const spawned = sortedUnique(stage.timeline.map((step) => step.action.enemy));
@@ -155,7 +171,7 @@ test("matches the player, shot, bullets, enemies, pickups and patterns of the sp
     Object.fromEntries(spawned.map((id) => {
       const enemy = byId(content.enemies, id);
       const drops = Object.fromEntries((enemy.drops ?? []).map((drop) => [drop.pickup, drop.count]));
-      return [id, { hp: enemy.hp, score: enemy.score, radius: enemy.collision.radius, drops }];
+      return [id, { hp: enemy.hp, score: enemy.score, radius: enemy.collision.radius, affinity: enemy.affinity ?? "none", drops }];
     })),
     spec.enemies,
   );
@@ -210,6 +226,7 @@ test("matches the golden values of the spec with the stage 1 replay golden", asy
       clearTick: golden.end.status === "stageCleared" ? golden.end.tick : null,
       score: golden.end.score,
       grazeCount: golden.end.grazeCount,
+      rank: golden.end.rank,
       lives: golden.end.lives,
       defeats: countBy(golden.defeats.map((defeat) => defeat.enemy)),
       pickups: golden.pickups,

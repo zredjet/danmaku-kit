@@ -4,7 +4,9 @@ import type { GameEvent } from "../events/game-event.ts";
 import type { ReadonlyFeatureFrameState } from "../extension/feature-frame.ts";
 import { freezeFeatureState } from "../extension/feature-module.ts";
 import type {
+  FeatureAfterScoringContext,
   FeatureBeforePlayerHitContext,
+  FeatureDefenseContext,
   FeatureDefeatedEnemy,
   FeatureGameEvent,
   FeatureStageBase,
@@ -19,9 +21,11 @@ import type { WorkingStageState } from "../state/committed-state.ts";
 // tick pipeline が有効な optional feature を呼ぶ口（design 7.1 / 20）。feature がなければどれも何もしない。
 
 type FeaturePhase =
+  | { slot: "defense"; pressed: readonly string[]; actions: Pick<FeatureDefenseContext<unknown>, "protectPlayer" | "useBomb" | "setAffinity"> }
   | { slot: "spawn"; entities: readonly RuntimeEntityState[] }
   | { slot: "beforePlayerHit"; queryEnemyBullets: FeatureBeforePlayerHitContext<unknown>["queryEnemyBullets"] }
-  | { slot: "scoring"; entities: readonly RuntimeEntityState[]; defeatedEnemies: readonly FeatureDefeatedEnemy[] };
+  | { slot: "scoring"; entities: readonly RuntimeEntityState[]; defeatedEnemies: readonly FeatureDefeatedEnemy[]; clearedBulletCount: number }
+  | ({ slot: "afterScoring" } & Pick<FeatureAfterScoringContext<unknown>, "scoreGain" | "playerHit" | "bombUsed" | "spawnedEnemyIds">);
 
 /**
  * `slot` に system を持つ feature の state を canonical feature order で進める。失敗した feature があれば stage session を fatal にする
@@ -57,7 +61,11 @@ export function advanceFeatureSystems(
       },
     };
     let advanced: CoreResult<SerializedJsonValue>;
-    if (phase.slot === "beforePlayerHit") {
+    if (phase.slot === "defense") {
+      advanced = module.systems.defense!(current.state, { ...shared, pressed: phase.pressed, ...phase.actions });
+    } else if (phase.slot === "afterScoring") {
+      advanced = module.systems.afterScoring!(current.state, { ...shared, ...phase });
+    } else if (phase.slot === "beforePlayerHit") {
       advanced = module.systems.beforePlayerHit!(current.state, { ...shared, queryEnemyBullets: phase.queryEnemyBullets });
     } else {
       readonlyEntities ??= Object.freeze(phase.entities.map((entity) => toReadonlyEntityState(entity)));
@@ -71,6 +79,7 @@ export function advanceFeatureSystems(
         : module.systems.scoring!(current.state, {
           ...tickContext,
           defeatedEnemies: phase.defeatedEnemies,
+          clearedBulletCount: phase.clearedBulletCount,
           addScore: (delta) => {
             if (!Number.isSafeInteger(delta) || delta < 0 || !Number.isSafeInteger(working.score + delta)) {
               misuse.push({ code: "stageSession.fatal", message: `${module.feature} feature added an invalid score: ${delta}` });
@@ -87,7 +96,7 @@ export function advanceFeatureSystems(
     if (misuse.length > 0) {
       return misuse;
     }
-    const state = freezeFeatureState(advanced.value);
+    const state = advanced.value === current.state ? current.state : freezeFeatureState(advanced.value);
     if (state === undefined) {
       return [{ code: "stageSession.fatal", message: `Feature state must be JSON-compatible plain data: ${module.feature}` }];
     }

@@ -27,6 +27,7 @@ import { freezeEntitiesInIdOrder } from "../simulation/system-order.ts";
 import { createCommittedStageState } from "../state/committed-state.ts";
 import type { CommittedStageState, WorkingStageState } from "../state/committed-state.ts";
 import { advanceFeatureSystems, collectDefeatedEnemies, projectFeatureFrameState } from "./feature-systems.ts";
+import { createTickDefense } from "./defense.ts";
 
 /** tick pipeline が参照する load 済み content と、session の stage / player。 */
 export type StageTickContent = Pick<
@@ -82,6 +83,15 @@ export function runStageTick(
   content: StageTickContent,
   instrumentation: StageTickInstrumentation,
 ): StageTickOutcome {
+  const initialScore = working.score;
+  const defense = createTickDefense(content);
+  const defenseErrors = advanceFeatureSystems(working, content.features, content.featureStageBase, {
+    slot: "defense", pressed: input.pressed, actions: defense.actions,
+  });
+  if (defenseErrors) {
+    return fatalTickOutcome(defenseErrors);
+  }
+
   // system order の updateStageTimeline。timeline 順に spawn event を生成する。
   const timelineSpawn = advanceStageTimeline(
     working.entityAllocator,
@@ -109,12 +119,20 @@ export function runStageTick(
   }
 
   // system order の updateEnemyBehaviorPattern。spawn した tick の enemy も含め、runner を enemy id 順に進める。
+  const modifierIndex = content.features.findIndex(({ module }) => module.patternModifiers);
+  const modifier = content.features[modifierIndex];
+  const modifiersFor = modifier ? (id: number) => modifier.module.patternModifiers!(
+    working.featureStates[modifierIndex]!.state,
+    { ...content.featureStageBase, content: modifier.content },
+    id,
+  ) : undefined;
   const patternAdvance = advanceEnemyPatterns(
     working.patternRunners,
     working.activeEntities,
     content.patternProgramsById,
     content.bulletsById,
     playerEntity.position,
+    modifiersFor,
   );
   if (!patternAdvance.ok) {
     return fatalTickOutcome(patternAdvance.errors);
@@ -130,6 +148,7 @@ export function runStageTick(
     content.patternsById,
     content.bulletsById,
     countActiveEnemyBullets(working.activeEntities),
+    modifiersFor,
   );
   if (!enemyBulletSpawn.ok) {
     return fatalTickOutcome(enemyBulletSpawn.errors);
@@ -198,7 +217,11 @@ export function runStageTick(
   });
   // 自機が被弾する直前の hook は、被弾判定と同じ移動後の敵弾 grid を使う。
   let beforeHitErrors: readonly CoreError[] | null = null;
-  const collision = resolveCollisionAndScoring(advancedEntities, {
+  const effects = defense.resolve(advancedEntities, working.expectedTick, (event) => working.eventLog.push(event));
+  const collision = resolveCollisionAndScoring(effects.remaining, {
+    protectedPlayer: effects.protectedPlayer,
+    enemyDamage: effects.damage,
+    shotMultiplier: effects.shotMultiplier,
     beforePlayerHit: content.features.some(({ module }) => module.systems.beforePlayerHit)
       ? (queryEnemyBullets) => {
         beforeHitErrors = advanceFeatureSystems(working, content.features, content.featureStageBase, {
@@ -226,6 +249,7 @@ export function runStageTick(
     content.featureStageBase,
     {
       slot: "scoring",
+      clearedBulletCount: effects.clearedBulletCount,
       entities: resolvedEntities,
       defeatedEnemies: content.features.length > 0 ? collectDefeatedEnemies(collision.events, advancedEntities) : [],
     },
@@ -234,6 +258,16 @@ export function runStageTick(
     return fatalTickOutcome(featureScoringErrors);
   }
   const resolvedScore = working.score;
+  const afterScoringErrors = advanceFeatureSystems(working, content.features, content.featureStageBase, {
+    slot: "afterScoring",
+    spawnedEnemyIds: timelineSpawn.value.entities.map((enemy) => enemy.id),
+    scoreGain: resolvedScore - initialScore,
+    playerHit: collision.events.some((event) => event.type === "playerHit"),
+    bombUsed: effects.bombUsed,
+  });
+  if (afterScoringErrors) {
+    return fatalTickOutcome(afterScoringErrors);
+  }
   // system order の cleanupDestroyedEntities。撃破や cleanup でいなくなった enemy の runner を破棄する。
   const resolvedRunners = retainRunnersOfActiveEnemies(working.patternRunners, resolvedEntities);
 

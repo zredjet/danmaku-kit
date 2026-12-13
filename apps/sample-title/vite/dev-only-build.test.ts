@@ -37,4 +37,7 @@ test("puts the browser debug hooks and the preview in test builds but not in pro
     assert.equal(production.includes(marker), false, `production build must not contain ${marker}`);
     assert.equal(testBuild.includes(marker), true, `test build must contain ${marker}`);
   }
+  for (const marker of ["KeyV", "V to replay", "replayPlayback"]) {
+    assert.ok(production.includes(marker), `production build must include replay control ${marker}`);
+  }
 });

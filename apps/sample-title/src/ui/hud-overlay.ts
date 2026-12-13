@@ -11,6 +11,11 @@ export class HudOverlay implements HudPort {
   readonly #score: HTMLElement;
   readonly #graze: HTMLElement;
   readonly #lives: HTMLElement;
+  readonly #status = element("div", "hud-status");
+  readonly #bomb = element("span", "hud-bomb");
+  readonly #affinity = element("span", "hud-affinity");
+  readonly #rank = element("span", "hud-rank");
+  readonly #replay = element("div", "hud-replay");
   readonly #banner: HTMLElement;
   readonly #bannerTitle: HTMLElement;
   readonly #bannerDetail: HTMLElement;
@@ -27,6 +32,8 @@ export class HudOverlay implements HudPort {
     this.#graze = element("span", "hud-graze");
     this.#lives = element("span", "hud-lives");
     top.append(this.#score, this.#graze, this.#lives);
+    this.#status.append(this.#bomb, this.#affinity, this.#rank);
+    root.append(this.#status);
     this.#banner = element("div", "hud-banner");
     this.#bannerTitle = element("div", "hud-banner-title");
     this.#bannerDetail = element("div", "hud-banner-detail");
@@ -36,7 +43,7 @@ export class HudOverlay implements HudPort {
     this.#error.hidden = true;
     this.#contentError = element("pre", "hud-content-error");
     this.#contentError.hidden = true;
-    root.append(top, this.#banner, this.#debug, this.#error, this.#contentError);
+    root.append(top, this.#banner, this.#debug, this.#replay, this.#error, this.#contentError);
     container.append(root);
     this.element = root;
     this.render({ score: null, grazeCount: null, lives: null, banner: null });
@@ -52,6 +59,14 @@ export class HudOverlay implements HudPort {
     this.#graze.hidden = view.grazeCount === null;
     this.#graze.textContent = view.grazeCount === null ? "" : `GRAZE ${view.grazeCount}`;
     this.#lives.textContent = view.lives === null ? "" : formatLives(view.lives);
+    this.#status.hidden = !view.status;
+    this.#bomb.textContent = view.status?.bomb ?? "";
+    this.#affinity.textContent = view.status?.affinity ? `[C] ${view.status.affinity}` : "";
+    this.#affinity.dataset.color = view.status?.affinity ?? "";
+    this.#affinity.dataset.switching = String(view.status?.switching ?? false);
+    this.#rank.textContent = view.status?.rank ?? "";
+    this.#replay.hidden = !view.replayLabel;
+    this.#replay.textContent = view.replayLabel ?? "";
     this.#banner.hidden = view.banner === null;
     this.#banner.dataset.tone = view.banner?.tone ?? "";
     this.#bannerTitle.textContent = view.banner?.title ?? "";

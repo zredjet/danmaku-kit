@@ -1,3 +1,4 @@
+import type { SpawnModifiers } from "../../shared/pattern-modifiers.ts";
 import { patternProgramsForDifficulty } from "../../content/content-index.ts";
 import type { LoadedContentIndex } from "../../content/content-index.ts";
 import type { Difficulty, PathSegmentDefinition, StageDefinition } from "../../content/types.ts";
@@ -31,6 +32,7 @@ export type RestoreSpawnBudget = Readonly<{
 }>;
 
 type RestoreEnemySpawnCandidate = Readonly<{
+  enemyId?: number;
   tick: number;
   allocationOrder: number;
   definitionId: string;
@@ -74,6 +76,7 @@ export function createRestoreSpawnBudget(
   content: LoadedContentIndex,
   expectedTick: number,
   difficulty: Difficulty,
+  modifiers?: readonly SpawnModifiers[],
 ): CoreResult<RestoreSpawnBudget> {
   const patternPrograms = patternProgramsForDifficulty(content, difficulty);
   const enemySpawnCandidates: RestoreEnemySpawnCandidate[] = [];
@@ -84,7 +87,9 @@ export function createRestoreSpawnBudget(
     if (!step || step.action.type !== "spawnEnemy") {
       continue;
     }
+    const modifier = modifiers?.[index];
     enemySpawnCandidates.push({
+      enemyId: modifier?.enemyId,
       tick: step.tick,
       allocationOrder: enemySpawnCandidates.length,
       definitionId: step.action.enemy,
@@ -104,6 +109,7 @@ export function createRestoreSpawnBudget(
         program,
         content.pathsById.get(step.action.path)?.segments ?? [],
         expectedTick,
+        modifier,
       ));
     }
     if (pattern.fireOnSpawn) {
@@ -121,7 +127,7 @@ export function createRestoreSpawnBudget(
         allocationOrder: enemyBulletCandidates.length,
         definitionId: pattern.fireOnSpawn.bullet,
         position: position.value,
-        velocity: resolveEnemyBulletSpawnVelocity(pattern.fireOnSpawn),
+        velocity: resolveEnemyBulletSpawnVelocity(pattern.fireOnSpawn, modifier),
       });
     }
   }
@@ -183,7 +189,8 @@ export function consumeRestoreEnemySpawnBudget(
   preceding: Readonly<{ enemySpawnIndex: number; projectileTick: number }>,
 ): CoreResult<RestoreMatchedEnemySpawn> {
   const matches = (candidate: RestoreEnemySpawnCandidate) => (
-    candidate.definitionId === enemy.definitionId
+    (candidate.enemyId === undefined || candidate.enemyId === enemy.id)
+    && candidate.definitionId === enemy.definitionId
     && candidate.pathId === enemy.pathId
     && candidate.patternId === enemy.patternId
     && isEnemyAtPathProgress(enemy, candidate.position, segments, expectedTick - candidate.tick)

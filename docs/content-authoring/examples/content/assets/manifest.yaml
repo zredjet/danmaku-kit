@@ -1,6 +1,11 @@
 # asset manifest: content の `asset` が参照する key と、runtime が読む file。
 version: 1
 assets:
+  fx.bomb.example:
+    type: sprite
+    path: assets/sprites/bomb.svg
+    required: true
+    usage: gameplay
   player.example:
     type: sprite
     # base URL からの相対 path。validate-content は file の有無を見ない（この例の file はない）。

@@ -1,8 +1,10 @@
 # game-definition: content の全体の設定。validate-content は --game-definition でこの file を読む。
 schemaVersion: "1"
-# 自機の graze と、敵が落とす pickup を有効にする。
-enabledFeatures: [graze, pickup]
+enabledFeatures: [bomb, graze, affinity, rank, pickup]
 # stage を始めるときの自機。content/players/ の id。
 defaultPlayerId: player.example
+# affinities/ と rank/ から、タイトルで使う規則を 1 つずつ選ぶ。
+defaultAffinityRulesId: affinity.example
+defaultRankRuleId: rank.example
 # content 全体の version。変えた content を見分けるための文字列。
-contentVersion: examples@content.2
+contentVersion: examples@content.3

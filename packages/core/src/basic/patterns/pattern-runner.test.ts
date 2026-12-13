@@ -22,11 +22,11 @@ function compile(steps: readonly PatternStepDefinition[]): PatternProgram {
   return program;
 }
 
-function runTicks(program: PatternProgram, ticks: number) {
+function runTicks(program: PatternProgram, ticks: number, frequency = 1) {
   const history: { state: PatternRunnerState; bullets: number; ran: boolean }[] = [];
   let state = createEnemyPatternRunner(2, "pattern.test").state;
   for (let tick = 0; tick < ticks; tick += 1) {
-    const advance = advancePatternRunner(program, state);
+    const advance = advancePatternRunner(program, state, frequency);
     state = advance.state;
     history.push({ state, bullets: advance.run?.bulletCount ?? 0, ran: (advance.run?.executedCommands ?? 0) > 0 });
   }
@@ -102,6 +102,19 @@ test("resolves the same runner state, runs and bullet counts from the schedule a
       assert.equal((patternRunAt(schedule, elapsed)?.executedCommands ?? 0) > 0, entry.ran, label);
       assert.equal(patternRunAt(schedule, elapsed)?.bulletCount ?? 0, entry.bullets, label);
       assert.equal(countPatternBulletsThrough(schedule, elapsed), bullets, label);
+    }
+  }
+});
+
+test("keeps the schedule and tick runner aligned when frequency rounds waits or reduces them to one", () => {
+  const program = compile([{ wait: 3 }, { fire: aimed }, { wait: 1 }, { fire: threeWay }, { loop: 0 }]);
+  for (const frequency of [0.1, 0.83, 1.03, 1.2, 2, 10]) {
+    const schedule = createPatternSchedule(program, frequency);
+    let bullets = 0;
+    for (const [tick, entry] of runTicks(program, 400, frequency).entries()) {
+      bullets += entry.bullets;
+      assert.deepEqual(patternRunnerStateAt(schedule, tick + 1), entry.state);
+      assert.equal(countPatternBulletsThrough(schedule, tick), bullets);
     }
   }
 });

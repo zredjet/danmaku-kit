@@ -30,19 +30,24 @@ export function validateFeatureFields(
 ): void {
   for (const [field, feature] of Object.entries(fields)) {
     if (definition[field] !== undefined && !listedFeatures.has(feature)) {
+      // none は常に中立。clearOnBomb は無効時に無視し、下の warning だけを出す（design 9.7 / 9.11）。
+      if ((field === "affinity" && definition[field] === "none") || field === "clearOnBomb") {
+        continue;
+      }
+      const schemaPath = path ? `${path}.${field}` : field;
       errors.push({
         code: "feature.disabled",
-        message: `${path}.${field} requires the ${feature} feature in enabledFeatures`,
-        schemaPath: `${path}.${field}`,
+        message: `${schemaPath} requires the ${feature} feature in enabledFeatures`,
+        schemaPath,
         targetId: feature,
       });
     }
   }
 }
 
-/** 有効でない feature の collection（使わずに読み込むだけの content）を warning にする（design 20）。 */
+/** 有効でない feature の、使わずに読み込むだけの content を warning にする（design 20）。 */
 export function collectDisabledFeatureContent(definition: GameDefinition): CoreWarning[] {
-  return Object.entries(FEATURE_CONTENT_COLLECTIONS).flatMap(([collection, feature]) => (
+  const warnings: CoreWarning[] = Object.entries(FEATURE_CONTENT_COLLECTIONS).flatMap(([collection, feature]) => (
     definition.content.features?.[collection as keyof typeof FEATURE_CONTENT_COLLECTIONS] !== undefined
       && !definition.enabledFeatures.includes(feature)
       ? [{
@@ -52,4 +57,17 @@ export function collectDisabledFeatureContent(definition: GameDefinition): CoreW
       }]
       : []
   ));
+  if (!definition.enabledFeatures.includes("bomb")) {
+    definition.content.bullets.forEach((bullet, index) => {
+      if (bullet.clearOnBomb !== undefined) {
+        warnings.push({
+          code: "feature.disabledContent",
+          message: "bullet.clearOnBomb is not used because the bomb feature is not in enabledFeatures",
+          schemaPath: `content.bullets[${index}].clearOnBomb`,
+          referrerId: bullet.id,
+        });
+      }
+    });
+  }
+  return warnings;
 }

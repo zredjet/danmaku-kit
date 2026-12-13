@@ -42,6 +42,20 @@ test("keeps a tap finished between samples as pressed and released without held"
   assert.deepEqual(sampleActions(adapter), { held: [], pressed: ["shot"], released: ["shot"] });
 });
 
+test("latches a bomb tap and an affinity switch in canonical order even when a frame runs no ticks", () => {
+  const adapter = new KeyboardInputAdapter();
+  press(adapter, "KeyC");
+  press(adapter, "KeyX");
+  release(adapter, "KeyX");
+  press(adapter, "KeyZ");
+  assert.deepEqual(adapter.sampleTicks(0, 0), []);
+  const frames = adapter.sampleTicks(0, 2);
+  assert.deepEqual(frames[0]?.pressed, ["shot", "bomb", "switchAffinity"]);
+  assert.deepEqual(frames[0]?.released, ["bomb"]);
+  assert.deepEqual(frames[1]?.pressed, []);
+  assert.deepEqual(frames[1]?.held, ["shot", "switchAffinity"]);
+});
+
 test("latches edges until a tick runs and gives them only to the first catch-up tick", () => {
   const adapter = new KeyboardInputAdapter();
 

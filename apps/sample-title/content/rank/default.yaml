@@ -1,0 +1,14 @@
+id: rank.default
+version: 1
+enabled: true
+initial: 1
+min: 0.8
+max: 1.5
+modifiers:
+  scoreGain: 0.00001
+  playerDeath: -0.15
+  bombUse: -0.05
+appliesTo:
+  enemyHp: false
+  bulletSpeed: true
+  fireInterval: true

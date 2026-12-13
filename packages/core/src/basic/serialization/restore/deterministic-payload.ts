@@ -3,6 +3,8 @@ import { isNamespacedId } from "../../content/identifier.ts";
 import { MAX_PLAYER_SHOT_LIFETIME_TICKS, MAX_STAGE_TIMELINE_STEPS } from "../../content/runtime-budgets.ts";
 import type { StageDefinition } from "../../content/types.ts";
 import type { RuntimeEntityState } from "../../entities/runtime-entity.ts";
+import type { LoadedFeature } from "../../extension/feature-module.ts";
+import { restorePatternModifiers } from "./feature-states.ts";
 import { PATTERN_RUNNER_STATE_VERSION } from "../../patterns/pattern-runner.ts";
 import type { EnemyPatternRunner } from "../../patterns/pattern-runner.ts";
 import { coreError, okResult } from "../../result.ts";
@@ -88,6 +90,7 @@ export function parseRestoreDeterministicPayload(
   state: RestoreTopLevelState,
   content: LoadedContentIndex,
   featureAllocations: number,
+  features: readonly LoadedFeature[],
 ): CoreResult<ValidatedRestoreDeterministicPayload> {
   const record = cloneRestorePlainRecord(state.state, "state", [
     "runtimeEntities",
@@ -173,6 +176,22 @@ export function parseRestoreDeterministicPayload(
   if (!patternRunnerStateContract.ok) {
     return patternRunnerStateContract;
   }
+  // 敵と飛翔中の弾の照合には、撃破済みの敵を含めて出現時の補正が必要になる。
+  const modifierFeature = features.find(({ module }) => module.restoreModifiers);
+  const enabledFeatureStateContract = validateRestoreEnabledFeatureStates(
+    enabledFeatureStates.value,
+    createRestoreJsonBudget(modifierFeature ? 2 * expectedTimelineCursor : 0),
+  );
+  if (!enabledFeatureStateContract.ok) {
+    return enabledFeatureStateContract;
+  }
+  const modifiers = restorePatternModifiers(enabledFeatureStateContract.value, modifierFeature, {
+    definition: content.definition, stage, difficulty: state.difficulty,
+    player: content.playersById.get(state.playerId)!, expectedTick: state.expectedTick,
+  });
+  if (!modifiers.ok) {
+    return modifiers;
+  }
   const runtimeEntitiesContract = validateRestoreRuntimeEntities(
     state,
     runtimeEntities.value,
@@ -181,16 +200,10 @@ export function parseRestoreDeterministicPayload(
     stage,
     record.value.timelineCursor,
     featureAllocations,
+    modifiers.value,
   );
   if (!runtimeEntitiesContract.ok) {
     return runtimeEntitiesContract;
-  }
-  const enabledFeatureStateContract = validateRestoreEnabledFeatureStates(
-    enabledFeatureStates.value,
-    createRestoreJsonBudget(),
-  );
-  if (!enabledFeatureStateContract.ok) {
-    return enabledFeatureStateContract;
   }
 
   return okResult(Object.freeze({

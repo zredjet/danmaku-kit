@@ -4,6 +4,7 @@ import type { ReadonlyFeatureFrameState } from "./extension/feature-frame.ts";
 import type { DanmakuCoreFeature } from "./extension/feature-module.ts";
 import type { GameEvent } from "./events/game-event.ts";
 import type { InputFrame } from "./input/input-frame.ts";
+import type { ReplayMetadata } from "./replay/metadata.ts";
 import type { CoreResult } from "./result.ts";
 import type { SerializedGameState } from "./serialization/types.ts";
 import type { StageStatus } from "./simulation/stage-status.ts";
@@ -86,10 +87,28 @@ export type DanmakuCore = {
  * `LoadedGame` は load 後の content mutation に影響されない snapshot を参照する。
  */
 export type LoadedGame = {
+  /** 開始条件と全入力を検証し、先頭から再生する。 */
+  createReplayPlayback(replay: ReplayPlayback): CoreResult<ReplaySession>;
+  /** 再生中に保存した位置から再開する。別の再生の snapshot は受け付けない。 */
+  restoreReplayPlayback(replay: ReplayPlayback, state: SerializedReplayPlaybackState): CoreResult<ReplaySession>;
   /** serialized snapshot から stage session を復元し、不整合や未対応 snapshot は `CoreResult` error として返す。 */
   restore(state: SerializedGameState): CoreResult<StageSession>;
   /** stage id / difficulty / player / seed から新しい stage session を開始する。 */
   startStage(options: StartStageOptions): CoreResult<StageSession>;
+};
+
+/** 実行が確定した tick の入力だけを開始条件と一緒に記録する。 */
+export type ReplayPlayback = Readonly<{ metadata: ReplayMetadata; inputs: readonly InputFrame[] }>;
+
+/** replayCursor は次に読む入力の index。 */
+export type SerializedReplayPlaybackState = SerializedGameState & Readonly<{ replayCursor: number }>;
+
+/** 最終入力とステージの終了が一致した frame だけ replayFinished が true になる。 */
+export type ReplayFrame = GameFrame & Readonly<{ replayFinished: boolean }>;
+
+export type ReplaySession = {
+  tick(): CoreResult<ReplayFrame>;
+  serialize(): CoreResult<SerializedReplayPlaybackState>;
 };
 
 /**

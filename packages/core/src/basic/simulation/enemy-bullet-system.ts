@@ -1,4 +1,5 @@
-import { MAX_ACTIVE_ENEMY_BULLETS } from "../content/runtime-budgets.ts";
+import type { PatternModifiers } from "../shared/pattern-modifiers.ts";
+import { MAX_ACTIVE_ENEMY_BULLETS, MAX_ENEMY_BULLET_SPEED_PER_AXIS } from "../content/runtime-budgets.ts";
 import type { BulletDefinition, PatternDefinition } from "../content/types.ts";
 import { createEnemyBulletRuntimeEntity } from "../entities/enemy-bullet/model.ts";
 import type { EnemyBulletRuntimeEntity } from "../entities/enemy-bullet/model.ts";
@@ -45,6 +46,7 @@ export function spawnEnemyBullets(
   patternsById: ReadonlyMap<string, PatternDefinition>,
   bulletsById: ReadonlyMap<string, BulletDefinition>,
   activeEnemyBulletCount: number,
+  modifiersFor?: (enemyId: number) => PatternModifiers,
 ): CoreResult<EnemyBulletSpawnResult | null> {
   const plans: EnemyBulletSpawnPlan[] = [];
 
@@ -70,7 +72,7 @@ export function spawnEnemyBullets(
     plans.push(Object.freeze({
       bullet,
       position: position.value,
-      velocity: resolveEnemyBulletSpawnVelocity(fireOnSpawn),
+      velocity: resolveEnemyBulletSpawnVelocity(fireOnSpawn, modifiersFor?.(enemy.id)),
     }));
   }
 
@@ -160,8 +162,14 @@ export function resolveEnemyBulletSpawnPosition(
 /** `fireOnSpawn` の敵弾速度を返す。velocity を省略した敵弾は動かない。restore の spawn 候補も同じ値を使う。 */
 export function resolveEnemyBulletSpawnVelocity(
   fireOnSpawn: NonNullable<PatternDefinition["fireOnSpawn"]>,
+  modifiers?: PatternModifiers,
 ): EnemyBulletRuntimeEntity["velocity"] {
-  return fireOnSpawn.velocity
-    ? Object.freeze({ x: fireOnSpawn.velocity.x, y: fireOnSpawn.velocity.y })
-    : STATIONARY_VELOCITY;
+  if (!fireOnSpawn.velocity) {
+    return STATIONARY_VELOCITY;
+  }
+  // 向きを保ちながら速度の両成分に上限を適用する。
+  const { x, y } = fireOnSpawn.velocity;
+  const largest = Math.max(Math.abs(x), Math.abs(y));
+  const factor = largest > 0 ? Math.min(modifiers?.speed ?? 1, MAX_ENEMY_BULLET_SPEED_PER_AXIS / largest) : 1;
+  return Object.freeze({ x: x * factor, y: y * factor });
 }

@@ -1,7 +1,12 @@
 // GameDefinition / ContentRegistry と content definition の公開型を固定する。
 
 import type {
+  AffinityRules,
+  AffinityRulesId,
   AssetKeyRegistry,
+  BombDefinition,
+  BombEffect,
+  BombId,
   BulletDefinition,
   BulletId,
   ContentRegistry,
@@ -22,6 +27,8 @@ import type {
   PlayerId,
   PlayerShotDefinition,
   PlayerShotId,
+  RankRule,
+  RankRuleId,
   StageDefinition,
   StageId,
   StageTimelineAction,
@@ -49,6 +56,49 @@ const invalidGrazeWithoutRadius: PlayerDefinition = { ...playerDefinition, graze
 const invalidGrazeWithoutFlag: PlayerDefinition = { ...playerDefinition, graze: { radius: 12 } };
 // @ts-expect-error graze is configured on players and has no collection.
 const invalidGrazeCollection: FeatureContentRegistry = { graze: [] };
+const bombId: BombId = "bomb.default";
+const affinityId: AffinityRulesId = "affinity.colors";
+const rankId: RankRuleId = "rank.default";
+const clearEffect: BombEffect = { type: "clearBullets", target: "enemyBullet", radius: "fullScreen", scorePerBullet: 10 };
+const bomb: BombDefinition = {
+  id: bombId, version: 1, asset: "fx.bomb", cost: 1, invincibleTicks: 60, effects: [clearEffect],
+  inventory: { initialBombs: 2, maxBombs: 3, refill: { type: "none" } },
+};
+const affinity: AffinityRules = {
+  id: affinityId, version: 1, values: ["red", "blue"],
+  rules: {
+    same: { playerBulletVsEnemy: "normal", enemyBulletVsPlayer: "absorb" },
+    opposite: { playerBulletVsEnemy: "damage_bonus", enemyBulletVsPlayer: "damage" },
+    switch: { cooldownTicks: 8, keepsShotBuffer: true },
+  },
+};
+const rank: RankRule = {
+  id: rankId, version: 1, enabled: true, initial: 1, min: 0.8, max: 1.5,
+  modifiers: { scoreGain: 0.00001, playerDeath: -0.1, bombUse: -0.05 },
+  appliesTo: { enemyHp: false, bulletSpeed: true, fireInterval: true },
+};
+const extendedDefinition: GameDefinition = {
+  ...definition, enabledFeatures: ["bomb", "affinity", "rank"], defaultRankRuleId: rankId, defaultAffinityRulesId: affinityId,
+  content: {
+    ...definition.content,
+    players: [{ ...playerDefinition, bomb: { definition: bombId }, initialAffinity: "red", availableAffinities: affinity.values }],
+    enemies: [{ ...definition.content.enemies[0]!, affinity: "none" }],
+    bullets: [{ ...definition.content.bullets[0]!, affinity: "blue", clearOnBomb: false }],
+    features: { bombs: [bomb], affinities: [affinity], rankRules: [rank] },
+  },
+};
+// @ts-expect-error bomb definitions use bomb ids.
+const invalidBombReference: PlayerDefinition = { ...playerDefinition, bomb: { definition: bulletId } };
+// @ts-expect-error full-screen damage needs a damage amount.
+const invalidBombEffect: BombEffect = { type: "damageEnemies", radius: "fullScreen" };
+// @ts-expect-error an affinity rule has two values.
+const invalidAffinityValues: AffinityRules = { ...affinity, values: ["red"] };
+// @ts-expect-error the player's switch order must also contain two affinities.
+const invalidAffinityOrder: PlayerDefinition = { ...playerDefinition, availableAffinities: ["red"] };
+// @ts-expect-error a rank rule id cannot select an affinity rule.
+const invalidRuleReference: GameDefinition = { ...extendedDefinition, defaultAffinityRulesId: rankId };
+// @ts-expect-error rank cannot affect enemy HP.
+const invalidRankTarget: RankRule = { ...rank, appliesTo: { ...rank.appliesTo, enemyHp: true } };
 const stageAction: StageTimelineAction = {
   type: "spawnEnemy",
   enemy: enemyId,
@@ -83,7 +133,7 @@ const invalidEnemyDrop: EnemyDropDefinition = { pickup: "bullet.red_small", coun
 // @ts-expect-error pickups need a velocity.
 const invalidPickupWithoutVelocity: PickupDefinition = { id: pickupId, version: 1, asset: "pickup.score_small", score: 1, collectRadius: 4 };
 // @ts-expect-error feature content accepts only the collections of known features.
-const invalidFeatureContent: FeatureContentRegistry = { bombs: [] };
+const invalidFeatureContent: FeatureContentRegistry = { scoringRules: [] };
 const bulletDefinition: BulletDefinition = definition.content.bullets[0]!;
 const playerShotDefinition: PlayerShotDefinition = definition.content.playerShots[0]!;
 // @ts-expect-error player shot definitions require projectile runtime settings.
@@ -467,6 +517,12 @@ void grazePlayer;
 void invalidGrazeWithoutRadius;
 void invalidGrazeWithoutFlag;
 void invalidGrazeCollection;
+void invalidBombReference;
+void invalidBombEffect;
+void invalidAffinityValues;
+void invalidAffinityOrder;
+void invalidRuleReference;
+void invalidRankTarget;
 void pickupGameDefinition;
 void invalidEnemyDrop;
 void invalidPickupWithoutVelocity;

@@ -8,9 +8,12 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 
 | file | 内容 |
 | --- | --- |
-| `game-definition.yaml` | schema の version、有効な optional feature（`graze` と `pickup`）、既定の自機、content の version |
+| `game-definition.yaml` | schema の version、有効な機能、既定の自機・属性規則・rank 規則、content の version |
 | `content/assets/manifest.yaml` | asset manifest。content の `asset` が参照する key と、runtime が読む file の path |
-| `content/players/example.yaml` | 自機。移動の速さ、被弾とグレイズの判定、lives と被弾後の無敵、shot |
+| `content/players/example.yaml` | 自機。ボム、初期属性と切替順、移動の速さ、被弾とグレイズの判定、lives と被弾後の無敵、shot |
+| `content/bombs/example.yaml` | ボムの消費数と所持数、無敵時間、弾消し、加点、ダメージ、イベント |
+| `content/affinities/example.yaml` | 属性 2 種の名前、同属性・逆属性の衝突結果、切替間隔 |
+| `content/rank/example.yaml` | rank の初期値と範囲、得点・被弾・ボム使用による変化と弾幕への反映 |
 | `content/player-shots/example.yaml` | 自機の shot。発射の間隔、速度、寿命、damage |
 | `content/bullets/example.yaml` | 敵弾。当たり判定と sprite（向きと速さは pattern が決める） |
 | `content/enemies/example.yaml` | 敵。hp、score、撃破で落とす pickup（`drops`） |
@@ -23,6 +26,13 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 `graze` を有効にする場合は、すべての自機に `graze.radius` と `graze.oncePerBullet` を指定する。`graze` 用の directory は作らない。無効にする場合は `enabledFeatures` の `graze` と、自機の `graze` を一緒に外す。
 
 自機と敵弾の中心間の距離が、被弾する距離より大きく、`graze.radius` と敵弾の半径の合計以内ならグレイズになる。被弾後の無敵中はグレイズを数えない。
+
+個別の機能を無効にするには、`enabledFeatures` から該当の名前を外し、それを使う設定も外す。
+
+- `bomb` を外すときは自機の `bomb` と rank の `modifiers.bombUse` を外す。敵弾に `clearOnBomb` を残すと警告が出る。
+- `affinity` を外すときは `defaultAffinityRulesId`、自機の `initialAffinity` と `availableAffinities` を外す。敵と敵弾の `affinity` は省略するか `none` にする。
+- `rank` を外すときは `defaultRankRuleId` を外す。
+- 無効な機能の定義ファイルは読み込んでも使わず、警告が出る。
 
 例にない形:
 

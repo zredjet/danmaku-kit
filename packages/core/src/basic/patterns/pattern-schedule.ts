@@ -1,3 +1,4 @@
+import { adjustedWait } from "./pattern-modifiers.ts";
 import type { PatternProgram, PatternRun } from "./pattern-program.ts";
 import { INITIAL_PATTERN_RUNNER_STATE, patternRunnerStateAfterRun } from "./pattern-runner.ts";
 import type { PatternRunnerState } from "./pattern-runner.ts";
@@ -17,12 +18,13 @@ type PatternScheduleRun = Readonly<{
  */
 export type PatternSchedule = Readonly<{
   program: PatternProgram;
+  frequency: number;
   runs: readonly PatternScheduleRun[];
   cycle: Readonly<{ startIndex: number; durationTicks: number; bullets: number }> | null;
 }>;
 
 /** program の run の時刻表を作る。 */
-export function createPatternSchedule(program: PatternProgram): PatternSchedule {
+export function createPatternSchedule(program: PatternProgram, frequency = 1): PatternSchedule {
   const runs: PatternScheduleRun[] = [];
   const runIndexByCursor = new Map<number, number>();
   let elapsedTicks = 0;
@@ -32,7 +34,7 @@ export function createPatternSchedule(program: PatternProgram): PatternSchedule 
     const repeatedIndex = runIndexByCursor.get(cursor);
     if (repeatedIndex !== undefined) {
       const repeated = runs[repeatedIndex]!;
-      return freezeSchedule(program, runs, {
+      return freezeSchedule(program, frequency, runs, {
         startIndex: repeatedIndex,
         durationTicks: elapsedTicks - repeated.elapsedTicks,
         bullets: bullets - repeated.bulletsBefore,
@@ -43,9 +45,9 @@ export function createPatternSchedule(program: PatternProgram): PatternSchedule 
     const run = requireRun(program, cursor);
     bullets += run.bulletCount;
     if (!run.next) {
-      return freezeSchedule(program, runs, null);
+      return freezeSchedule(program, frequency, runs, null);
     }
-    elapsedTicks += run.next.waitTicks;
+    elapsedTicks += adjustedWait(run.next.waitTicks, frequency);
     cursor = run.next.cursor;
   }
 }
@@ -68,7 +70,7 @@ export function patternRunnerStateAt(schedule: PatternSchedule, advancedTicks: n
     return INITIAL_PATTERN_RUNNER_STATE;
   }
   const located = locateLatestRun(schedule, advancedTicks - 1);
-  const state = patternRunnerStateAfterRun(schedule.program, requireRun(schedule.program, located.cursor));
+  const state = patternRunnerStateAfterRun(schedule.program, requireRun(schedule.program, located.cursor), schedule.frequency);
   if (state.waitRemaining === 0) {
     return state;
   }
@@ -119,11 +121,13 @@ function findLatestRun(
 
 function freezeSchedule(
   program: PatternProgram,
+  frequency: number,
   runs: readonly PatternScheduleRun[],
   cycle: PatternSchedule["cycle"],
 ): PatternSchedule {
   return Object.freeze({
     program,
+    frequency,
     runs: Object.freeze([...runs]),
     cycle: cycle ? Object.freeze(cycle) : null,
   });

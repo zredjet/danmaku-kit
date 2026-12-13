@@ -31,8 +31,11 @@ async function stepTo(page: Page, tick: number): Promise<void> {
   await expect.poll(async () => (await readDump(page)).tick).toBe(tick);
 }
 
-/** playfield（transform root）だけを写す。panel（fixed で重なり得る）、debug HUD、状態の見出し（PAUSED）は写す間だけ隠す。 */
+/** playfield を写す。panel、debug HUD、状態の見出し、別途検査する操作・rank 行は写す間だけ隠す。 */
 async function expectPlayfield(page: Page, name: string): Promise<void> {
+  await expect(page.locator(".hud-affinity")).toHaveText("[C] BLUE");
+  await expect(page.locator(".hud-bomb")).toHaveText("[X] BOMB 3");
+  await expect(page.locator(".hud-rank")).toHaveText("RANK 1.00");
   await expectScreenshot(page.locator(".stage-root"), name, {
     stylePath: fileURLToPath(new URL("./playfield-screenshot.css", import.meta.url)),
     // 画面は tick ごとに決まるので、config の 2%（entity がすべて消えても通る）ではなく、画素の差をほぼ許さない。

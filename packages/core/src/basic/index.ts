@@ -8,6 +8,10 @@ export type {
 export type {
   GameFrame,
   LoadedGame,
+  ReplayFrame,
+  ReplayPlayback,
+  ReplaySession,
+  SerializedReplayPlaybackState,
   ReadonlyGameState,
   ReadonlyPlayerState,
   DanmakuCore,
@@ -20,7 +24,12 @@ export type { ReadonlyFeatureFrameState, ReadonlyPickupState } from "./extension
 export type { ReadonlyEntityState } from "./entities/runtime-entity.ts";
 export type { ReplayMetadata } from "./replay/metadata.ts";
 export type {
+  AffinityRules,
+  AffinityRulesId,
   AssetKeyRegistry,
+  BombDefinition,
+  BombEffect,
+  BombId,
   BulletDefinition,
   BulletId,
   ContentRegistry,
@@ -41,6 +50,8 @@ export type {
   PlayerId,
   PlayerShotDefinition,
   PlayerShotId,
+  RankRule,
+  RankRuleId,
   StageDefinition,
   StageId,
   StageTimelineAction,
