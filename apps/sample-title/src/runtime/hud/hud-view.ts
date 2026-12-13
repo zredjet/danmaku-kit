@@ -53,7 +53,6 @@ const RETURN_TO_TITLE = "Press Enter to return to the title";
 const BANNER_BY_STATE: Readonly<Partial<Record<GameLifecycleState, HudBanner>>> = Object.freeze({
   booting: { title: "LOADING", detail: null, tone: "info" },
   loading: { title: "LOADING", detail: null, tone: "info" },
-  title: { title: "DANMAKU KIT", detail: "Press Enter to start", tone: "info" },
   stageStarting: { title: "READY", detail: null, tone: "info" },
   paused: { title: "PAUSED", detail: "Press P or Esc to resume", tone: "info" },
   stageCleared: { title: "STAGE CLEAR", detail: RETURN_TO_TITLE, tone: "success" },
@@ -64,13 +63,17 @@ const STAGE_STATES: readonly GameLifecycleState[] = Object.freeze([
   "stageStarting", "playing", "paused", "stageCleared", "gameOver", "replayPlayback",
 ]);
 
-function bannerFor(lifecycle: GameLifecycleState, replay: ReplayStatus): HudBanner | null {
+function bannerFor(gameTitle: string, lifecycle: GameLifecycleState, replay: ReplayStatus): HudBanner | null {
+  if (lifecycle === "title") {
+    return {
+      title: gameTitle,
+      detail: replay ? "Enter to start  ·  V to replay last run" : "Press Enter to start",
+      tone: "info",
+    };
+  }
   const banner = BANNER_BY_STATE[lifecycle];
   if (!banner || !replay) {
     return banner ?? null;
-  }
-  if (lifecycle === "title") {
-    return { ...banner, detail: "Enter to start  ·  V to replay last run" };
   }
   if (lifecycle === "paused" && replay === "playback") {
     return { ...banner, title: "REPLAY PAUSED", detail: "P or Esc to resume  ·  Enter for title" };
@@ -87,7 +90,12 @@ function bannerFor(lifecycle: GameLifecycleState, replay: ReplayStatus): HudBann
  *
  * score、graze、lives は `GameFrame.state` を正本にし、event から数え直さない。graze が無効か 0 回なら欄を出さない。
  */
-export function buildHudView(lifecycle: GameLifecycleState, frame: GameFrame | null, replay: ReplayStatus = null): HudView {
+export function buildHudView(
+  gameTitle: string,
+  lifecycle: GameLifecycleState,
+  frame: GameFrame | null,
+  replay: ReplayStatus = null,
+): HudView {
   const inStage = frame !== null && STAGE_STATES.includes(lifecycle);
   const grazeCount = inStage ? frame.state.features?.grazeCount ?? 0 : 0;
   const status = inStage ? featureStatus(frame.state.features) : undefined;
@@ -97,7 +105,7 @@ export function buildHudView(lifecycle: GameLifecycleState, frame: GameFrame | n
     grazeCount: grazeCount > 0 ? grazeCount : null,
     lives: inStage ? frame.state.player.lives : null,
     ...(lifecycle === "replayPlayback" ? { replayLabel: "REPLAY  ·  P Pause  ·  Enter Title" } : {}),
-    banner: bannerFor(lifecycle, replay),
+    banner: bannerFor(gameTitle, lifecycle, replay),
   });
 }
 

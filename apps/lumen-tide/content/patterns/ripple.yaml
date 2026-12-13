@@ -1,0 +1,19 @@
+id: pattern.ripple
+version: 1
+steps:
+  - wait: 56
+  - repeat:
+      count: 2
+      steps:
+        - fire:
+            bullet: bullet.coral
+            angleDeg: 15
+            radial: { count: 12 }
+            speed: 1.8
+        - wait: 42
+        - fire:
+            bullet: bullet.glint
+            angleDeg: 90
+            fan: { count: 6, spreadDeg: 100 }
+            speed: 2.6
+        - wait: 42

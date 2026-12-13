@@ -1,0 +1,9 @@
+id: pattern.needle
+version: 1
+steps:
+  - wait: 53
+  - fire:
+      bullet: bullet.glint
+      aim: player
+      speed: 2.1
+      stream: { count: 3, speedStep: 0.8 }

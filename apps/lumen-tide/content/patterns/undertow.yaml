@@ -1,0 +1,25 @@
+id: pattern.undertow
+version: 1
+steps:
+  - wait: 58
+  # 2 つの輪を弾の間隔の半分（11.25°）ずらして放ち、自機狙いの連弾を重ねる。
+  - fire:
+      bullet: bullet.coral
+      angleDeg: 0
+      radial: { count: 16 }
+      speed: 2
+  - wait: 24
+  - fire:
+      bullet: bullet.coral
+      angleDeg: 11.25
+      radial: { count: 16 }
+      speed: 2
+  - wait: 40
+  - fire:
+      bullet: bullet.glint
+      aim: player
+      fan: { count: 5, spreadDeg: 72 }
+      speed: 2.3
+      stream: { count: 3, speedStep: 0.55 }
+  - wait: 68
+  - loop: 1

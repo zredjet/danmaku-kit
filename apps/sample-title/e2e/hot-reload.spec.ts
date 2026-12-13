@@ -30,7 +30,7 @@ test.beforeAll(async () => {
     // 壊れた content を試す間の Vite の error log は想定どおりなので出さない。
     logLevel: "silent",
     plugins: [
-      sampleTitleEntryPlugin(),
+      sampleTitleEntryPlugin("Danmaku Kit"),
       sampleTitleContentPlugin({ gameDefinitionPath: path.join(workRoot, "config/game-definition.yaml"), contentRoot }),
     ],
     server: { host: "127.0.0.1", port: 4190, strictPort: false },

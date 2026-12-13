@@ -1,0 +1,11 @@
+id: playerShot.wake
+version: 1
+asset: shot.wake
+collision:
+  radius: 4
+damage: 4
+fire:
+  intervalTicks: 4
+projectile:
+  velocity: { x: 0, y: -10 }
+  lifetimeTicks: 48

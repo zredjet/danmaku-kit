@@ -1,0 +1,13 @@
+id: player.skiff
+version: 1
+asset: player.skiff
+movement:
+  speed: 4.5
+  focusSpeed: 2
+collision:
+  radius: 3
+life:
+  initialLives: 4
+  invincibleTicksAfterHit: 180
+shot:
+  definition: playerShot.wake

@@ -1,0 +1,7 @@
+id: path.east_current
+version: 1
+segments:
+  - type: velocity
+    duration: 200
+    velocity: { x: 2.6, y: 0.65 }
+    offset: { type: sine, axis: y, amplitude: 18, periodTicks: 100 }

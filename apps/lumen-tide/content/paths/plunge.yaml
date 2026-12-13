@@ -1,0 +1,7 @@
+id: path.plunge
+version: 1
+segments:
+  - type: velocity
+    duration: 160
+    velocity: { x: 0, y: 3.5 }
+    offset: { type: sine, axis: x, amplitude: 54, periodTicks: 80 }

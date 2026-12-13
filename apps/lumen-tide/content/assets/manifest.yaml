@@ -1,0 +1,37 @@
+version: 1
+assets:
+  player.skiff:
+    type: sprite
+    path: assets/sprites/skiff.svg
+    required: true
+    usage: gameplay
+  shot.wake:
+    type: sprite
+    path: assets/sprites/wake.svg
+    required: true
+    usage: gameplay
+  enemy.dartfish:
+    type: sprite
+    path: assets/sprites/dartfish.svg
+    required: true
+    usage: gameplay
+  enemy.jelly:
+    type: sprite
+    path: assets/sprites/jelly.svg
+    required: true
+    usage: gameplay
+  enemy.manta:
+    type: sprite
+    path: assets/sprites/manta.svg
+    required: true
+    usage: gameplay
+  bullet.glint:
+    type: sprite
+    path: assets/sprites/glint.svg
+    required: true
+    usage: gameplay
+  bullet.coral:
+    type: sprite
+    path: assets/sprites/coral.svg
+    required: true
+    usage: gameplay

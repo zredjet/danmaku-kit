@@ -1,0 +1,99 @@
+id: stage.moonpool
+version: 1
+difficulties: [normal]
+timeline:
+  # 左右の群れが上下 2 段に分かれて横切る。
+  - tick: 36
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.east_current
+      pattern: pattern.fork
+      position: { x: -16, y: 56 }
+  - tick: 36
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.west_current
+      pattern: pattern.fork
+      position: { x: 400, y: 112 }
+  - tick: 78
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.east_current
+      pattern: pattern.fork
+      position: { x: -16, y: 56 }
+  - tick: 78
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.west_current
+      pattern: pattern.fork
+      position: { x: 400, y: 112 }
+  - tick: 120
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.east_current
+      pattern: pattern.fork
+      position: { x: -16, y: 56 }
+  - tick: 120
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.west_current
+      pattern: pattern.fork
+      position: { x: 400, y: 112 }
+  # 左から順に出現したクラゲが、横に漂いながら波紋を放つ。
+  - tick: 300
+    action:
+      type: spawnEnemy
+      enemy: enemy.jelly
+      path: path.drift
+      pattern: pattern.ripple
+      position: { x: 80, y: -20 }
+  - tick: 336
+    action:
+      type: spawnEnemy
+      enemy: enemy.jelly
+      path: path.drift
+      pattern: pattern.ripple
+      position: { x: 144, y: -20 }
+  - tick: 372
+    action:
+      type: spawnEnemy
+      enemy: enemy.jelly
+      path: path.drift
+      pattern: pattern.ripple
+      position: { x: 304, y: -20 }
+  # 速い小魚が縦に連なって潜る。軌道は半周期ずつずれる。
+  - tick: 594
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.plunge
+      pattern: pattern.needle
+      position: { x: 138, y: -16 }
+  - tick: 634
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.plunge
+      pattern: pattern.needle
+      position: { x: 138, y: -16 }
+  - tick: 674
+    action:
+      type: spawnEnemy
+      enemy: enemy.dartfish
+      path: path.plunge
+      pattern: pattern.needle
+      position: { x: 138, y: -16 }
+  # 最後のエイは倒すまで退場しない。
+  - tick: 840
+    action:
+      type: spawnEnemy
+      enemy: enemy.manta
+      path: path.manta_patrol
+      pattern: pattern.undertow
+      position: { x: 192, y: -24 }

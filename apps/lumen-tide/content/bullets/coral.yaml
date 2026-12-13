@@ -1,0 +1,5 @@
+id: bullet.coral
+version: 1
+asset: bullet.coral
+collision:
+  radius: 6

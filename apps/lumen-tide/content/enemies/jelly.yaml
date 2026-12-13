@@ -1,0 +1,7 @@
+id: enemy.jelly
+version: 1
+asset: enemy.jelly
+collision:
+  radius: 13
+hp: 12
+score: 180

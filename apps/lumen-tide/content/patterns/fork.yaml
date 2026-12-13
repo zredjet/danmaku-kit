@@ -1,0 +1,15 @@
+id: pattern.fork
+version: 1
+steps:
+  - wait: 42
+  - fire:
+      bullet: bullet.glint
+      aim: player
+      fan: { count: 2, spreadDeg: 32 }
+      speed: 2.3
+      stream: { count: 2, speedStep: 0.6 }
+  - wait: 64
+  - fire:
+      bullet: bullet.coral
+      aim: player
+      speed: 2.8

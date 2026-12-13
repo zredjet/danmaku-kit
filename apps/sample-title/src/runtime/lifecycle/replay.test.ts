@@ -49,7 +49,7 @@ test("records and replays the sample stage without browser hooks, retaining only
   const initial = advance(0);
   assert.equal(initial.lifecycle.state, "title");
   assert.equal(initial.replay, null);
-  assert.equal(buildHudView("title", null, initial.replay).banner?.detail, "Press Enter to start");
+  assert.equal(buildHudView("DANMAKU KIT", "title", null, initial.replay).banner?.detail, "Press Enter to start");
 
   press("Enter");
   assert.equal(advance(1).lifecycle.state, "playing");
@@ -73,13 +73,13 @@ test("records and replays the sample stage without browser hooks, retaining only
   assert.equal(first.seed, end.seed);
   assert.deepEqual(first.latestInput, live.inputs[0]);
   assert.deepEqual(first.latestInput?.held, ["focus"]);
-  assert.match(buildHudView("replayPlayback", first.frame, first.replay).replayLabel!, /REPLAY/);
+  assert.match(buildHudView("DANMAKU KIT", "replayPlayback", first.frame, first.replay).replayLabel!, /REPLAY/);
   shell.loseFocus();
   shell.regainFocus();
   const paused = advance(1000);
   assert.deepEqual(paused.lifecycle, { state: "paused", pausedFrom: "replayPlayback" });
   assert.equal(paused.ticks, 0);
-  assert.equal(buildHudView("paused", paused.frame, paused.replay).banner?.title, "REPLAY PAUSED");
+  assert.equal(buildHudView("DANMAKU KIT", "paused", paused.frame, paused.replay).banner?.title, "REPLAY PAUSED");
   press("KeyP");
   assert.equal(advance(0).lifecycle.state, "replayPlayback");
   press("KeyC");

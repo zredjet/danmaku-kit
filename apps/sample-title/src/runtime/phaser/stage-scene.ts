@@ -22,6 +22,7 @@ import { fitCameraToPlayfield } from "./render-scale.ts";
 import { addScaledSvgFile } from "./svg-file.ts";
 
 export type StageSceneOptions = Readonly<{
+  gameTitle: string;
   shell: GameShell;
   hud: HudPort;
   collisionRadii: ReadonlyMap<string, number>;
@@ -163,7 +164,7 @@ export class StageScene extends Scene {
       }
     }
     if (stateChanged || lifecycleChanged || debugOverlayChanged) {
-      this.#options.hud.render(buildHudView(step.lifecycle.state, step.frame, step.replay));
+      this.#options.hud.render(buildHudView(this.#options.gameTitle, step.lifecycle.state, step.frame, step.replay));
       this.#options.hud.setDebugLines(step.debugOverlay ? this.#debugLines(step) : []);
     }
   }

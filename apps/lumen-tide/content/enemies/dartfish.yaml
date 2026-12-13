@@ -1,0 +1,7 @@
+id: enemy.dartfish
+version: 1
+asset: enemy.dartfish
+collision:
+  radius: 10
+hp: 4
+score: 60

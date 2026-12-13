@@ -1,0 +1,5 @@
+id: bullet.glint
+version: 1
+asset: bullet.glint
+collision:
+  radius: 4

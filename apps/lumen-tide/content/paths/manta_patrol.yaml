@@ -1,0 +1,15 @@
+id: path.manta_patrol
+version: 1
+# 大きく左右を往復した後は中央に留まり、撃破まで弾幕を繰り返す。
+segments:
+  - type: velocity
+    duration: 60
+    velocity: { x: 0, y: 2 }
+  - type: velocity
+    duration: 240
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 112, periodTicks: 240 }
+  - type: velocity
+    duration: 280
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: y, amplitude: 30, periodTicks: 140 }

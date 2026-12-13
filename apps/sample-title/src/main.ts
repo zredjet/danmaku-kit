@@ -107,6 +107,7 @@ const game = startSampleTitleGame({
     },
   },
   stage: {
+    gameTitle: document.title.toUpperCase(),
     shell,
     hud,
     collisionRadii: collectCollisionRadii(gameDefinition),
