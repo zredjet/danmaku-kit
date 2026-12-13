@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="28" viewBox="0 0 40 28">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2=".36" y2="1">
+      <stop stop-color="#edfbff"/><stop offset=".28" stop-color="#869cba"/><stop offset=".34" stop-color="#394663"/>
+      <stop offset=".73" stop-color="#11223e"/><stop offset="1" stop-color="#54709a"/>
+    </linearGradient>
+    <linearGradient id="armor" x2=".24" y2="1">
+      <stop stop-color="#f5d9ff"/><stop offset=".35" stop-color="#914bfe"/><stop offset=".7" stop-color="#251763"/><stop offset="1" stop-color="#914bfe"/>
+    </linearGradient>
+    <radialGradient id="core">
+      <stop stop-color="#fff"/><stop offset=".25" stop-color="#fff"/><stop offset=".48" stop-color="#f5d9ff"/>
+      <stop offset=".71" stop-color="#914bfe"/><stop offset="1" stop-color="#251763"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(20 0)" stroke-linejoin="round">
+    <g id="starboard">
+      <path fill="#111633" stroke="#ba9aff" d="M0 2 11 8 19 2 16 18 7 21 0 27Z"/>
+      <path fill="url(#armor)" d="M2 7 11 10 19 3 15 16 4 20Z"/>
+      <path fill="url(#metal)" d="M5 18 9 11 15 9 12 15Z"/>
+      <path fill="#e2a8ff" d="M6 19 15 15 13 18ZM15 9 19 4 17 9Z"/>
+      <path stroke="#fc4f8f" stroke-width="2" d="M8 9 13 10"/>
+    </g>
+    <use href="#starboard" transform="scale(-1 1)"/>
+    <path fill="url(#metal)" d="M-6 8 0 1 6 8 4 20 0 26-4 20Z"/>
+    <path fill="#150e34" d="M0 4 5 14 0 22-5 14Z"/>
+    <circle cy="14" r="4" fill="url(#core)" stroke="#dd74ff"/>
+  </g>
+</svg>

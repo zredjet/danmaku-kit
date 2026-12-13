@@ -1,0 +1,89 @@
+#play {
+  --width:min(62vw,82.286vh);
+  --side:min(19vw,34vh);
+  display:grid; grid-template-columns:var(--side) var(--width) var(--side);
+  align-items:center; justify-content:center; background:linear-gradient(90deg,#020617d9,transparent,#020617d9);
+}
+#field { position:relative; width:100%; aspect-ratio:384/448;
+  box-shadow:0 0 0 1px #9ddbff44,0 0 22px #000c }
+#field:before,#field:after { content:""; position:absolute; inset:-1px; pointer-events:none;
+  background:linear-gradient(var(--sector),var(--sector)) left top / 22px 3px,
+    linear-gradient(var(--sector),var(--sector)) right top / 22px 3px;
+  background-repeat:no-repeat }
+#field:after { transform:rotate(180deg) }
+canvas { width:100%; height:100%; display:block; touch-action:none }
+#play aside { height:84vh; display:flex; flex-direction:column; justify-content:space-around; padding:0 2vw }
+#play .logo { width:100% }
+#play :is(small,kbd,.help) { font-size:clamp(11px,1.47vh,17px) }
+#play small { margin-bottom:8px; color:var(--sector) }
+#sector { display:block; font-size:min(5.8vw,10vh); line-height:1; font-weight:900; font-style:italic }
+#region { line-height:1.7; margin:1vh 0 2vh; letter-spacing:.12em; font-size:clamp(12px,1.9vh,21px) }
+#track { display:flex; gap:5px }
+#track i { height:5px; flex:1; background:#54677e99; transform:skew(-20deg) }
+#track i.lit { background:var(--sector); box-shadow:0 0 8px color-mix(in srgb,var(--sector) 40%,transparent) }
+.scoreboard strong, .stock strong { display:block; font:700 min(2.6vw,4.5vh) var(--mono); letter-spacing:.03em }
+#record { font:600 min(2.1vw,3.1vh) var(--mono); color:#bed1e8 }
+.scoreboard .high, .stock small:not(:first-child) { margin-top:4vh }
+#lives, #bombs { display:flex; gap:7%; height:4vh; align-items:center }
+#lives i { background:var(--ice); width:min(3.5vh,3vw); aspect-ratio:1;
+  clip-path:polygon(50% 0,65% 42%,92% 72%,100% 100%,60% 76%,50% 93%,40% 76%,0 100%,8% 72%,35% 42%) }
+#bombs i { width:min(2.6vh,2.7vw); aspect-ratio:1; border-radius:50%; border:2px solid var(--gold);
+  box-shadow:inset 0 0 0 3px #081327; background:var(--gold) }
+.stock i.spent { opacity:.18 }
+.help p { display:flex; align-items:center; white-space:nowrap; gap:.9em; color:#c8d9ea }
+.help kbd { min-width:3.7em }
+#pause { width:fit-content; font-size:12px; border:1px solid #a5d5fb55; background:#01081888; padding:10px 15px }
+#app.in-game header { top:2vh; right:2vw }
+#touch { display:none }
+#touch button { color:#07142a; background:var(--ice); padding:13px 20px; font-weight:bold; touch-action:none }
+#touch button:active { background:white }
+#touch #touch-bomb { background:var(--gold) }
+#touch span { color:#c9dae5; font-size:12px }
+#play { -webkit-touch-callout:none; -webkit-user-select:none }
+#boss, #notice { pointer-events:none }
+#boss { display:flex; gap:12px; align-items:center; background:linear-gradient(180deg,#010618eb,transparent);
+  position:absolute; top:0; left:0; width:100%; padding:1.8% 4% 4%; font-size:min(1.65vh,2.5vw); letter-spacing:.16em }
+#boss span { flex:1; background:#414357; height:5px }
+#boss i { display:block; background:var(--sector); height:100%; transform-origin:left; box-shadow:0 0 5px var(--sector) }
+#notice { position:absolute; left:0; top:43%; text-align:center; width:100%; pointer-events:none; padding:3%;
+  background:linear-gradient(90deg,transparent,#041228dd,transparent); text-shadow:0 2px 8px #000 }
+#notice strong { display:block; font-size:min(5.8vh,7.5vw) }
+#notice small { letter-spacing:.42em; margin:0 0 5px }
+#notice.alert small { color:#ff8461 }
+#notice.alert { background:linear-gradient(90deg,transparent,#8b1f31bb,transparent) }
+@media(max-aspect-ratio:6/5) {
+  #play { --width:min(100vw,69vh); display:flex; flex-direction:column }
+  #play aside { height:8vh; width:var(--width); flex-direction:row; align-items:center; padding:0 3%; justify-content:space-between }
+  #field { width:var(--width) }
+  #play :is(.logo,.help,#track,.high,#record,#region) { display:none }
+  #sector,.sector,.stock,.scoreboard { display:flex; align-items:center; gap:2vw }
+  #play small,#play .stock small:not(:first-child),#sector,#score,#graze { font-size:clamp(10px,2.2vw,16px); margin:0; letter-spacing:.02em }
+  #play :is(#score,#sector,#graze) { font-size:clamp(14px,3.5vw,20px) }
+  .stock { gap:1.5vw }
+  #lives,#bombs { gap:4px; margin-right:1vw }
+  #lives i { width:clamp(12px,3.2vw,20px) }
+  #bombs i { width:clamp(11px,3vw,16px); box-shadow:none }
+  #pause { font-size:11px; padding:9px 7px }
+  #app.in-game header { top:0; right:1vw }
+  #app.in-game #audio span,#app.in-game #audio b { display:none }
+  #app.in-game #audio { padding:4px }
+  #app.in-game #keys { display:none }
+  .scoreboard { padding-right:22px }
+}
+@media(max-height:570px) and (min-aspect-ratio:6/5) {
+  #play aside { height:80vh; padding:0 1.5vw }
+  #play .help { display:none }
+  #play #status { margin-top:7vh }
+  #app.in-game #keys { display:none }
+}
+@media(pointer:coarse) and (max-aspect-ratio:6/5) {
+  #play { --width:min(100vw,60vh) }
+  #touch { display:flex; width:var(--width); justify-content:space-around; align-items:center }
+  #keys { display:none }
+}
+@media(pointer:coarse) and (min-aspect-ratio:6/5) {
+  #touch { position:absolute; inset:auto 4vw 4vh; display:flex; justify-content:space-between; pointer-events:none }
+  #touch button { pointer-events:auto }
+  #touch span,#play .help { display:none }
+  #play aside { height:68vh }
+}

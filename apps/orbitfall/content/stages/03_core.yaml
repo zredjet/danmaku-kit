@@ -1,0 +1,82 @@
+id: stage.03_core
+version: 1
+difficulties: [normal]
+timeline:
+  # 03 / 中枢施設。左右の隔壁から交差射撃。
+  - tick: 18
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 66 } }
+  - tick: 18
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 146 } }
+  - tick: 53
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 66 } }
+  - tick: 53
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 146 } }
+  - tick: 114
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.lattice, position: { x: 192, y: -34 } }
+  - tick: 180
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 48 } }
+  - tick: 206
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 58 } }
+  - tick: 232
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 68 } }
+  - tick: 258
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 78 } }
+  # 連絡通路。迎撃機と降下兵の合間を抜ける。
+  - tick: 350
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.wake, position: { x: 414, y: 114 } }
+  - tick: 382
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.split, position: { x: -30, y: 42 } }
+  - tick: 448
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 72, y: -22 } }
+  - tick: 448
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 194, y: -22 } }
+  - tick: 448
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 312, y: -22 } }
+  - tick: 500
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 130, y: -22 } }
+  - tick: 500
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 252, y: -22 } }
+  # 第一隔壁。左右で異なる砲撃を返す。
+  - tick: 618
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.lattice, position: { x: 94, y: -34 } }
+  - tick: 654
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.pulse, position: { x: 290, y: -34 } }
+  - tick: 718
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 148, y: -16 } }
+  - tick: 746
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 244, y: -16 } }
+  - tick: 774
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 196, y: -16 } }
+  # 第二隔壁。高速で左右に振る小隊が護衛する。
+  - tick: 906
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.lattice, position: { x: 192, y: -34 } }
+  - tick: 932
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.needle, position: { x: -28, y: 100 } }
+  - tick: 950
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.needle, position: { x: 412, y: 140 } }
+  - tick: 970
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.needle, position: { x: -28, y: 96 } }
+  - tick: 988
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.needle, position: { x: 412, y: 144 } }
+  - tick: 1008
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.needle, position: { x: -28, y: 92 } }
+  - tick: 1026
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.needle, position: { x: 412, y: 148 } }
+  # 制御室前。波状の砲撃から縞の砲撃へ移る。
+  - tick: 1190
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.pulse, position: { x: 86, y: -34 } }
+  - tick: 1234
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.lattice, position: { x: 298, y: -34 } }
+  - tick: 1254
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.wake, position: { x: -30, y: 116 } }
+  - tick: 1285
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.split, position: { x: 414, y: 132 } }
+  - tick: 1360
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 128, y: -16 } }
+  - tick: 1396
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 256, y: -16 } }
+  - tick: 1432
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 192, y: -16 } }
+  # CITADEL / 終端。中核を破壊すると施設を制圧。
+  - tick: 1680
+    action: { type: spawnEnemy, enemy: enemy.citadel, path: path.citadel, pattern: pattern.citadel, position: { x: 192, y: -60 } }

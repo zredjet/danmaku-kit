@@ -1,0 +1,6 @@
+id: enemy.manta
+version: 1
+asset: enemy.manta
+collision: { radius: 15 }
+hp: 30
+score: 420

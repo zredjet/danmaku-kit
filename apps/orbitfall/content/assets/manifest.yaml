@@ -1,0 +1,152 @@
+version: 1
+assets:
+  player.nova:
+    type: sprite
+    path: assets/sprites/player-nova.svg
+    required: true
+    usage: gameplay
+  enemy.dart:
+    type: sprite
+    path: assets/sprites/enemy-dart.svg
+    required: true
+    usage: gameplay
+  enemy.manta:
+    type: sprite
+    path: assets/sprites/enemy-manta.svg
+    required: true
+    usage: gameplay
+  enemy.bastion:
+    type: sprite
+    path: assets/sprites/enemy-bastion.svg
+    required: true
+    usage: gameplay
+  enemy.warden:
+    type: sprite
+    path: assets/sprites/enemy-warden.svg
+    required: true
+    usage: gameplay
+  enemy.seraph:
+    type: sprite
+    path: assets/sprites/enemy-seraph.svg
+    required: true
+    usage: gameplay
+  enemy.citadel:
+    type: sprite
+    path: assets/sprites/enemy-citadel.svg
+    required: true
+    usage: gameplay
+  bullet.rose:
+    type: sprite
+    path: assets/sprites/bullet-rose.svg
+    required: true
+    usage: gameplay
+  bullet.ion:
+    type: sprite
+    path: assets/sprites/bullet-ion.svg
+    required: true
+    usage: gameplay
+  bullet.sun:
+    type: sprite
+    path: assets/sprites/bullet-sun.svg
+    required: true
+    usage: gameplay
+  shot.pulse:
+    type: sprite
+    path: assets/sprites/shot-pulse.svg
+    required: true
+    usage: gameplay
+  fx.bomb:
+    type: effect
+    path: assets/effects/bomb.png
+    required: true
+    usage: gameplay
+  art.title:
+    type: sprite
+    path: assets/art/title.png
+    required: true
+    usage: ui
+  art.orbit:
+    type: sprite
+    path: assets/art/orbit.png
+    required: true
+    usage: decorative
+  art.reentry:
+    type: sprite
+    path: assets/art/reentry.png
+    required: true
+    usage: decorative
+  art.facility:
+    type: sprite
+    path: assets/art/facility.png
+    required: true
+    usage: decorative
+  fx.hit:
+    type: effect
+    path: assets/effects/hit.png
+    required: true
+    usage: decorative
+  fx.burst:
+    type: effect
+    path: assets/effects/burst.png
+    required: true
+    usage: decorative
+  fx.boss:
+    type: effect
+    path: assets/effects/boss.png
+    required: true
+    usage: decorative
+  fx.jet:
+    type: effect
+    path: assets/effects/jet.png
+    required: true
+    usage: decorative
+  se.shot:
+    type: audio
+    path: assets/audio/shot.wav
+    required: false
+    usage: audio
+  se.hit:
+    type: audio
+    path: assets/audio/hit.wav
+    required: false
+    usage: audio
+  se.burst:
+    type: audio
+    path: assets/audio/burst.wav
+    required: false
+    usage: audio
+  se.damage:
+    type: audio
+    path: assets/audio/damage.wav
+    required: false
+    usage: audio
+  se.bomb:
+    type: audio
+    path: assets/audio/bomb.wav
+    required: false
+    usage: audio
+  se.warning:
+    type: audio
+    path: assets/audio/warning.wav
+    required: false
+    usage: audio
+  se.clear:
+    type: audio
+    path: assets/audio/clear.wav
+    required: false
+    usage: audio
+  se.launch:
+    type: audio
+    path: assets/audio/launch.wav
+    required: false
+    usage: audio
+  se.boss:
+    type: audio
+    path: assets/audio/boss.wav
+    required: false
+    usage: audio
+  se.select:
+    type: audio
+    path: assets/audio/select.wav
+    required: false
+    usage: audio

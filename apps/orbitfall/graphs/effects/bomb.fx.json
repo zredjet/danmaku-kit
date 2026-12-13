@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "ORBITFALL / 自機の位相パルス。先に外周の波が走り、機械的な目盛と青白い分割リングが中心を開けたまま追いかける。",
+  "canvas": {"size":[224,224],"frames":16,"fps":30,"loop":false,"anchor":[0.5,0.5]},
+  "params": {
+    "color": {"type":"color","value":"#58dfff","label":"発光色"},
+    "size": {"type":"number","value":0.43,"min":0.336,"max":0.45,"label":"広がり"}
+  },
+  "nodes": {
+    "front": {"type":"shape.ring","radius":{"from":"$size * 0.18","to":"$size","ease":"outCubic","end":0.83},"width":{"from":"$size * 0.13","to":"$size * 0.018","ease":"outQuad","end":0.74},"softness":"width * 0.51"},
+    "frontPulse": {"type":"color.opacity","in":"front","opacity":{"from":1,"to":0,"start":0.33,"end":0.84}},
+    "diffusion": {"type":"shape.ring","radius":{"from":"$size * 0.15","to":"$size * 0.935","ease":"outCubic","end":0.84},"width":"$size * (0.3 - t*0.2)","softness":"width * 0.75"},
+    "haze": {"type":"color.opacity","in":"diffusion","opacity":{"from":0.56,"to":0,"start":0.22,"end":0.86}},
+    "inner": {"type":"shape.ring","radius":{"from":"$size * 0.21","to":"$size * 0.93","ease":"outQuad","start":0.14},"width":{"from":"$size * 0.08","to":"$size * 0.015","ease":"outQuad"},"softness":"width * 0.46"},
+    "innerPulse": {"type":"color.opacity","in":"inner","opacity":{"keys":[[0.09,0],[0.23,0.96],[0.48,0.93],[1,0]]}},
+    "band": {"type":"shape.ring","radius":{"from":"$size * 0.15","to":"$size * 0.81","ease":"outQuad","start":0.2},"width":"$size * (0.12 - 0.09*t)","arcStart":"90*t","arcLength":45,"taper":0.85,"taperSide":"end","softness":"width*0.45"},
+    "segments": {"type":"transform.radial","in":"band","count":6,"mode":"max"},
+    "rotation": {"type":"color.opacity","in":"segments","opacity":{"keys":[[0.14,0],[0.34,1],[0.67,0.8],[1,0]]}},
+    "ticks": {"type":"shape.gear","teeth":24,"outerRadius":{"from":"$size * 0.33","to":"$size * 0.85","ease":"outQuad","start":0.04,"end":0.78},"innerRadius":"outerRadius - toothDepth - 0.006","toothDepth":"$size * 0.075","toothWidth":0.23,"bevel":0.16,"rotation":"-32*t","softness":0.002,"comment":"先行する波の内側で反時計回りに流れる目盛。"},
+    "reticle": {"type":"color.opacity","in":"ticks","opacity":{"keys":[[0.06,0],[0.18,0.83],[0.54,0.67],[0.82,0]]}},
+    "jet": {"type":"shape.line","start":["0.5 + $size * (0.1 + 0.76 * t)",0.5],"end":["0.5 + $size * (1.02 - 0.58 * pow(1-t, 4))",0.5],"width":0.009,"taper":0.93,"taperSide":"start","softness":0.001},
+    "jets": {"type":"transform.radial","in":"jet","count":20,"rotate":3,"scaleJitter":0.12,"angleJitter":0.6,"seed":171,"mode":"max"},
+    "streaks": {"type":"color.opacity","in":"jets","opacity":{"from":0.92,"to":0,"start":0.05,"end":0.46}},
+    "waves": {"type":"composite.layers","in1":"frontPulse","in2":"haze","in3":"innerPulse","in4":"rotation","in5":"reticle","in6":"streaks","mode":"max"},
+    "ionField": {"type":"color.ramp","in":"waves","stops":[[0,"#00000000"],[0.2,"alpha(hue($color,39),0.49)"],[0.57,"hue($color,11)"],[0.74,"$color"],[1,"lighten($color,0.91)"]]},
+    "shine": {"type":"filter.glow","in":"ionField","radiusPx":"$size * 13","strength":1.72,"color":"hue($color,17)","mode":"behind"},
+    "finish": {"type":"color.opacity","in":"shine","opacity":{"from":1,"to":0,"start":0.64}},
+    "out": {"type":"output.spritesheet","in":"finish","columns":4}
+  }
+}

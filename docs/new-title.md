@@ -17,6 +17,9 @@ npm run build:lumen-tide
 残機は 4。ボムと属性切替は使えない。結果画面の V で同じプレイを再生できる。
 開発中は `npm run dev:lumen-tide` で起動し、URL に `?preview=stage:stage.moonpool&paused=1` を付けると開始時点から N で 1 tick ずつ動かせる。
 
+複数面の進行や独自の描画・音声を実装する例は [ORBITFALL](../apps/orbitfall/README.md) にある。
+こちらは Vite の content 検証、ファイル起動、キー入力の処理を共用し、専用のエントリーから Core を直接呼ぶ。
+
 | 最初の出現 tick | [Moonpool](../apps/lumen-tide/content/stages/moonpool.yaml) の攻撃 |
 | --- | --- |
 | 36 | 小魚が左右から交差し、自機を挟む 2 方向に速度差のある弾を撃つ |

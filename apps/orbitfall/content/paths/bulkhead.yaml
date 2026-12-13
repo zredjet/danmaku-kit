@@ -1,0 +1,14 @@
+id: path.bulkhead
+version: 1
+# y=-34 から現れ、2 秒間砲台として留まって上へ退場。
+segments:
+  - type: velocity
+    duration: 60
+    velocity: { x: 0, y: 2 }
+  - type: velocity
+    duration: 120
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 24, periodTicks: 120 }
+  - type: velocity
+    duration: 90
+    velocity: { x: 0, y: -2 }

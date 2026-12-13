@@ -1,0 +1,14 @@
+id: path.strafe_east
+version: 1
+# 左舷の射撃位置で一度上下に揺れてから右舷へ抜ける。
+segments:
+  - type: velocity
+    duration: 60
+    velocity: { x: 2.5, y: 0.75 }
+  - type: velocity
+    duration: 100
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: y, amplitude: 24, periodTicks: 100 }
+  - type: velocity
+    duration: 120
+    velocity: { x: 3, y: -0.3 }

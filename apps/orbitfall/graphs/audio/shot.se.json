@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "description": "短い二重の電子パルス。下降する丸い芯と細い上昇音をずらし、連射の隙間に高域を残さない。",
+  "audio": {
+    "duration": 0.064,
+    "sampleRate": 32000,
+    "channels": 1,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 970, "min": 774, "max": 1095, "unit": "Hz", "label": "基準音"},
+    "edge": {"type": "number", "value": -13, "min": -24, "max": -7, "unit": "dB", "label": "輪郭の強さ"},
+    "trim": {"type": "number", "value": -17, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 242, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "bend": "duration * 0.76",
+    "rim": "$bend * 0.08"
+  },
+  "nodes": {
+    "bolt": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch", "to": "$pitch * 0.31", "start": 0, "end": "$bend", "ease": "outCubic", "curve": "exp"},
+      "ratio": 1.55,
+      "index": 0.68,
+      "modDecay": 0.013,
+      "feedback": 0.035
+    },
+    "body": {"type": "env.decay", "in": "bolt", "attack": 0.0014, "decay": "duration * 0.94", "curve": 2.07},
+    "glint": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch * 0.74", "to": "$pitch * 1.36", "start": 0, "end": "$bend * 0.6", "ease": "outQuad", "curve": "exp"},
+      "ratio": 2.02,
+      "index": 0.46,
+      "modDecay": 0.007,
+      "feedback": 0.035
+    },
+    "glintTail": {"type": "env.decay", "in": "glint", "attack": 0.002, "decay": "$bend * 0.85", "curve": 2.55},
+    "fleck": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 1"},
+    "hiss": {"type": "filter.biquad", "in": "fleck", "mode": "bandpass", "freq": 2150, "q": 0.93, "slope": "12", "makeupGain": 5},
+    "edge": {"type": "env.decay", "in": "hiss", "attack": 0.0008, "decay": 0.021, "curve": 2.95},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "body",
+      "gain1": -2,
+      "in2": "glintTail",
+      "gain2": -13,
+      "offset2": "$rim",
+      "in3": "edge",
+      "gain3": "$edge",
+      "masterGain": "$trim"
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 3150, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "limit": {"type": "dyn.limiter", "in": "shape", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.008},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

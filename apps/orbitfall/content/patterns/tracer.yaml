@@ -1,0 +1,10 @@
+id: pattern.tracer
+version: 1
+steps:
+  # 軌道上の小型機。照準を取り直して単発、三方向、単発。
+  - wait: 30
+  - fire: { bullet: bullet.ion, aim: player, speed: 2.8 }
+  - wait: 44
+  - fire: { bullet: bullet.rose, aim: player, fan: { count: 3, spreadDeg: 32 }, speed: 2.3 }
+  - wait: 44
+  - fire: { bullet: bullet.ion, aim: player, speed: 3.1 }

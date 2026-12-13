@@ -8,6 +8,7 @@
   "include": [
     "vite.config.ts",
     "../lumen-tide/vite.config.ts",
+    "../orbitfall/vite.config.ts",
     "vite/**/*.ts"
   ],
   "exclude": [

@@ -1,0 +1,4 @@
+id: bullet.rose
+version: 1
+asset: bullet.rose
+collision: { radius: 2.5 }

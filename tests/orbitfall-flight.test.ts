@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { createDanmakuCore, type InputFrame } from "@danmaku-kit/core";
+import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { grazeFeature } from "@danmaku-kit/core/features/graze";
+import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
+import { Effects } from "../apps/orbitfall/src/runtime/effects.ts";
+import { Flight, sectors, unwrap } from "../apps/orbitfall/src/runtime/flight.ts";
+import { sheets } from "../apps/orbitfall/src/runtime/sheets.ts";
+import { createOrbitfallPilot } from "./fixtures/orbitfall-inputs.ts";
+
+const pack = await loadValidatedGameDefinition({
+  gameDefinitionPath: fileURLToPath(new URL("../apps/orbitfall/config/game-definition.yaml", import.meta.url)),
+  contentRoot: fileURLToPath(new URL("../apps/orbitfall/content", import.meta.url)),
+});
+assert.ok(pack.ok, JSON.stringify(pack.runResult.output));
+const { definition } = pack;
+const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature] }).load(definition));
+const shotDamage = definition.content.playerShots[0]!.damage;
+const bombDamage = definition.content.features!.bombs![0]!.effects.find((effect) => effect.type === "damageEnemies")!.damage;
+
+function fresh(flight: Flight, index: number, carried: number) {
+  assert.equal(flight.sector.id, sectors[index]!.id);
+  assert.equal(flight.index, index);
+  assert.equal(flight.carried, carried);
+  assert.equal(flight.score, carried);
+  assert.equal(flight.tick, 0);
+  assert.equal(flight.bossHp, 0);
+  assert.equal(flight.kills, 0);
+  assert.equal(flight.frame, undefined);
+  assert.equal(flight.canAdvance, false);
+}
+
+// 実際の HUD と同じ Flight を使い、敵がボスだけになる区間では発生した命中数から HP を別計算する。
+function clear(flight: Flight) {
+  const pilot = createOrbitfallPilot(definition);
+  const effects = new Effects();
+  const cues = new Set<string>();
+  const warnings: number[] = [];
+  let expectedHp = 0;
+  let kills = 0;
+  let grazed = false;
+  let bossDamaged = false;
+  while (flight.tick < 3600) {
+    const tick = flight.tick;
+    const input = pilot(tick, flight.frame);
+    if (tick === flight.bossTick + 180) input.pressed = ["bomb"];
+    const before = flight.frame;
+    const frame = flight.advance(input);
+    assert.equal(flight.tick, tick + 1);
+    assert.equal(flight.focus, input.held.includes("focus"));
+    assert.equal(flight.score, flight.carried + frame.state.score);
+    effects.update();
+    effects.collect(flight, frame, (cue) => {
+      cues.add(cue);
+      if (cue === "warning") warnings.push(tick);
+    });
+    if (tick === 0) {
+      assert.equal(frame.state.player.lives, 3);
+      assert.equal(frame.state.features?.bombCount, 2);
+      assert.equal(frame.state.features?.grazeCount, 0);
+      assert.equal(frame.state.score, 0);
+    }
+    if (tick === flight.bossTick) {
+      expectedHp = flight.bossMax;
+      assert.ok(expectedHp > 0);
+      assert.ok(frame.events.some((event) => event.type === "entitySpawned" && event.definitionId === flight.sector.boss));
+    }
+    for (const event of frame.events) {
+      if (event.type === "entityDestroyed") {
+        if (event.entityKind === "enemy") kills++;
+        if (event.entityKind === "playerShot" && tick >= flight.bossTick) expectedHp -= shotDamage;
+      }
+      if (event.type === "playerGrazed") {
+        assert.ok(effects.graze > 0);
+        grazed = true;
+      }
+      if (event.type === "bombUsed") {
+        assert.ok(effects.bomb > 0);
+        assert.ok(effects.items.some((item) => item.key === "bomb" && item.age === 0));
+        assert.equal(frame.state.features?.bombCount, 1);
+        expectedHp -= bombDamage;
+      }
+    }
+    assert.equal(flight.kills, kills);
+    assert.equal(flight.bossHp, Math.max(0, expectedHp), `HP at ${flight.sector.id} / ${tick}`);
+    if (flight.bossHp > 0 && flight.bossHp < flight.bossMax) bossDamaged = true;
+    if (flight.cleared) {
+      assert.equal(flight.bossHp, 0);
+      const position = before?.state.entities.find(({ definitionId }) => definitionId === flight.sector.boss)?.position;
+      assert.ok(position);
+      const burst = effects.items.find((item) => item.key === "boss");
+      assert.ok(burst);
+      assert.deepEqual({ x: burst.x, y: burst.y }, position);
+      break;
+    }
+    assert.equal(frame.state.status, "playing");
+  }
+  assert.ok(flight.cleared);
+  assert.ok(bossDamaged);
+  assert.ok(grazed);
+  assert.deepEqual(warnings, [flight.bossTick - 120]);
+  assert.deepEqual(cues, new Set(["shot", "hit", "burst", "warning", "bomb", "boss"]));
+  // 終了後は Core を進めず、表示側の時計だけで撃破演出を最後まで消化する。
+  const duration = sheets.boss.frames * sheets.boss.step;
+  for (let i = 1; i < duration; i++) effects.update();
+  assert.ok(effects.items.some((effect) => effect.key === "boss"));
+  effects.update();
+  assert.deepEqual(effects.items, []);
+  assert.equal(effects.bomb, 0);
+  assert.equal(effects.graze, 0);
+}
+
+function loseAndReplay(flight: Flight) {
+  const effects = new Effects();
+  const damage: number[] = [];
+  const focused: boolean[] = [];
+  while (flight.tick < flight.bossTick) {
+    const tick = flight.tick;
+    const input: InputFrame = {
+      tick, axes: { moveX: 0, moveY: 0 },
+      held: tick % 60 < 30 ? ["shot", "focus"] : ["shot"],
+      pressed: tick === 90 ? ["bomb"] : [], released: [],
+    };
+    const frame = flight.advance(input);
+    focused.push(input.held.includes("focus"));
+    effects.update();
+    effects.collect(flight, frame, (cue) => {
+      if (cue === "damage") damage.push(tick);
+    });
+    if (frame.events.some(({ type }) => type === "playerHit")) {
+      assert.ok(effects.damage > 0);
+      assert.ok(effects.items.some((item) => item.key === "burst" && item.age === 0));
+    }
+    if (frame.state.status === "gameOver") break;
+  }
+  assert.equal(flight.frame?.state.status, "gameOver");
+  assert.equal(flight.frame.state.player.lives, 0);
+  assert.equal(flight.frame.state.features?.bombCount, 1);
+  assert.equal(damage.length, 3);
+  assert.ok(flight.score > flight.carried);
+  assert.throws(() => flight.next());
+
+  const replay = flight.replay();
+  assert.ok(replay.replaying);
+  const final = flight.frame;
+  for (let tick = 0; tick < flight.tick; tick++) {
+    // 再生中に届いた逆方向の操作やボム入力はゲームに反映しない。
+    replay.advance({ tick, axes: { moveX: -1, moveY: 1 }, held: [], pressed: ["bomb"], released: [] });
+    assert.equal(replay.focus, focused[tick]);
+  }
+  assert.deepEqual(replay.frame, { ...final, replayFinished: true });
+  assert.equal(replay.kills, flight.kills);
+  assert.equal(replay.score, flight.score);
+  assert.equal(replay.carried, flight.carried);
+  assert.equal(flight.frame, final);
+  assert.equal(flight.replaying, false);
+  assert.throws(() => replay.replay());
+}
+
+test("campaign banks cleared scores only, resets stocks on retry and ends after the third boss", () => {
+  const orbit = new Flight(game, definition, "campaign");
+  fresh(orbit, 0, 0);
+  assert.throws(() => orbit.next());
+  assert.throws(() => orbit.replay());
+  clear(orbit);
+  assert.ok(orbit.canAdvance);
+  const failed = orbit.next();
+  fresh(failed, 1, orbit.score);
+  loseAndReplay(failed);
+  const reentry = failed.retry();
+  fresh(reentry, 1, orbit.score);
+  assert.equal(reentry.route, "campaign");
+  clear(reentry);
+  assert.ok(reentry.canAdvance);
+  const facility = reentry.next();
+  fresh(facility, 2, reentry.score);
+  clear(facility);
+  assert.equal(facility.score, orbit.frame!.state.score + reentry.frame!.state.score + facility.frame!.state.score);
+  assert.equal(facility.canAdvance, false);
+  assert.throws(() => facility.next());
+  fresh(facility.retry(), 2, reentry.score);
+});
+
+test("practice can enter any sector, but a clear returns to the same sector on retry and never unlocks next", () => {
+  for (const index of sectors.keys()) fresh(new Flight(game, definition, "practice", index), index, 0);
+  const practice = new Flight(game, definition, "practice", 1);
+  clear(practice);
+  assert.equal(practice.canAdvance, false);
+  assert.throws(() => practice.next());
+  const retry = practice.retry();
+  assert.equal(retry.route, "practice");
+  fresh(retry, 1, 0);
+});

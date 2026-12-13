@@ -1,0 +1,6 @@
+id: enemy.warden
+version: 1
+asset: enemy.warden
+collision: { radius: 37 }
+hp: 860
+score: 8000

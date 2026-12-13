@@ -1,0 +1,14 @@
+id: pattern.lattice
+version: 1
+steps:
+  # 施設の砲座。縞のずれを読んでから、自機狙いを横へ流す。
+  - wait: 51
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 13, spreadDeg: 120 }, speed: 2.15 }
+        - wait: 16
+        - fire: { bullet: bullet.ion, angleDeg: 90, fan: { count: 12, spreadDeg: 110 }, speed: 2.15 }
+        - wait: 19
+        - fire: { bullet: bullet.sun, aim: player, speed: 3.35, stream: { count: 2, speedStep: 0.85 } }
+        - wait: 18

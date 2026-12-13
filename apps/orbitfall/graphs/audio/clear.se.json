@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "description": "帰還。出撃の四音を長調に解決し、反対側から追う高音と柔らかな低音で閉じる。",
+  "audio": {
+    "duration": 1.324,
+    "sampleRate": 32000,
+    "channels": 2,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 587.33, "min": 487, "max": 690, "unit": "Hz", "label": "基準音"},
+    "afterglow": {"type": "number", "value": 0.2, "min": 0.08, "max": 0.35, "unit": "ratio", "label": "帰還の余韻"},
+    "trim": {"type": "number", "value": -11, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 472, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "unit": "duration * 0.084",
+    "high": "$unit * 3",
+    "resolve": "$unit * 4.5"
+  },
+  "nodes": {
+    "path": {
+      "type": "seq.notes",
+      "wave": "fm_bell",
+      "attack": 0.0017,
+      "decay": 0.25,
+      "sustain": 0.23,
+      "release": 0.242,
+      "poly": true,
+      "fmIndex": 1.08,
+      "fmRatio": 1.99,
+      "vibratoDepth": 4.1,
+      "notes": [
+        {"at": 0, "freq": "$pitch", "dur": 0.094, "gain": -1, "pan": -0.21},
+        {"at": "$unit", "freq": "semi($pitch, 4)", "dur": 0.087, "gain": -1, "pan": 0.19},
+        {"at": "$unit * 2", "freq": "semi($pitch, 7)", "dur": 0.091, "gain": -0.7, "pan": -0.1},
+        {"at": "$high", "freq": "semi($pitch, 14)", "dur": 0.128, "gain": -1.1, "pan": 0.23},
+        {"at": "$resolve", "freq": "semi($pitch, 12)", "dur": 0.369, "gain": 0, "pan": -0.09}
+      ]
+    },
+    "response": {
+      "type": "seq.notes",
+      "wave": "triangle",
+      "attack": 0.007,
+      "decay": 0.255,
+      "sustain": 0.27,
+      "release": 0.18,
+      "poly": true,
+      "notes": [
+        {"at": "$unit", "freq": "$pitch", "dur": 0.216, "gain": -6, "pan": 0.19},
+        {"at": "$high", "freq": "semi($pitch, 7)", "dur": 0.161, "gain": -5, "pan": -0.29},
+        {"at": "$resolve", "freq": "semi($pitch, 4)", "dur": 0.388, "gain": -3, "pan": 0.31},
+        {"at": "$resolve + $unit * 0.5", "freq": "semi($pitch, 7)", "dur": 0.281, "gain": -4, "pan": -0.34}
+      ]
+    },
+    "orbit": {
+      "type": "seq.notes",
+      "wave": "triangle",
+      "attack": 0.004,
+      "decay": 0.23,
+      "sustain": 0.18,
+      "release": 0.22,
+      "poly": true,
+      "notes": [
+        {"at": 0, "freq": "semi($pitch, -24)", "dur": 0.22, "gain": -3},
+        {"at": "$unit * 2", "freq": "semi($pitch, -17)", "dur": 0.219, "gain": -3},
+        {"at": "$resolve", "freq": "semi($pitch, -12)", "dur": 0.353, "gain": -1}
+      ]
+    },
+    "glass": {
+      "type": "phys.modal",
+      "material": "glass",
+      "freq": "$pitch * 2.99",
+      "decay": 0.405,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.73,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "flare": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 6"},
+    "halo": {
+      "type": "filter.biquad",
+      "in": "flare",
+      "mode": "bandpass",
+      "freq": {"from": 1280, "to": 5500, "start": 0, "end": 0.37, "ease": "outCubic", "curve": "exp"},
+      "q": 0.87,
+      "slope": "12",
+      "makeupGain": 4
+    },
+    "air": {"type": "env.decay", "in": "halo", "attack": 0.12, "decay": 0.423, "curve": 1.79},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "path",
+      "gain1": -1,
+      "in2": "response",
+      "gain2": -4,
+      "in3": "orbit",
+      "gain3": -3,
+      "in4": "glass",
+      "gain4": -9,
+      "offset4": "$resolve",
+      "in5": "air",
+      "gain5": -20,
+      "offset5": "$high",
+      "masterGain": "$trim"
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 6320, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "echo": {
+      "type": "space.delay",
+      "in": "shape",
+      "time": 0.112,
+      "timeR": 0.168,
+      "feedback": 0.24,
+      "damp": 0.35,
+      "highpass": 490,
+      "pingPong": true,
+      "mix": "$afterglow"
+    },
+    "limit": {"type": "dyn.limiter", "in": "echo", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.182},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

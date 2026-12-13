@@ -1,0 +1,12 @@
+id: pattern.wake
+version: 1
+steps:
+  # 波頭と、その後から追いつく自機狙い。
+  - wait: 36
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 7, spreadDeg: 108 }, speed: 1.9 }
+        - wait: 19
+        - fire: { bullet: bullet.sun, aim: player, speed: 3.6 }
+        - wait: 27

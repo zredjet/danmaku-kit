@@ -1,0 +1,14 @@
+id: pattern.split
+version: 1
+steps:
+  # 左右舷から扇と狙い弾を交差させる。
+  - wait: 48
+  - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 9, spreadDeg: 112 }, speed: 2.1 }
+  - wait: 27
+  - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 8, spreadDeg: 98 }, speed: 2.1 }
+  - wait: 37
+  - fire: { bullet: bullet.ion, aim: player, fan: { count: 3, spreadDeg: 24 }, speed: 3.1 }
+  - wait: 18
+  - fire: { bullet: bullet.ion, aim: player, speed: 3.5 }
+  - wait: 18
+  - fire: { bullet: bullet.ion, aim: player, speed: 3.5 }

@@ -1,0 +1,86 @@
+id: stage.02_reentry
+version: 1
+difficulties: [normal]
+timeline:
+  # 02 / 突入回廊。正面から来る小隊の隙間が左右へ動く。
+  - tick: 18
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 74, y: -16 } }
+  - tick: 18
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 310, y: -16 } }
+  - tick: 52
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 114, y: -16 } }
+  - tick: 52
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 270, y: -16 } }
+  - tick: 86
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 154, y: -16 } }
+  - tick: 86
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 230, y: -16 } }
+  - tick: 160
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 60, y: -22 } }
+  - tick: 160
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 152, y: -22 } }
+  - tick: 160
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 248, y: -22 } }
+  - tick: 160
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 330, y: -22 } }
+  # 高低差をつけて引き返す中型機と連続降下。
+  - tick: 278
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.wake, position: { x: -30, y: 104 } }
+  - tick: 302
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.split, position: { x: 414, y: 38 } }
+  - tick: 380
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 110, y: -16 } }
+  - tick: 411
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 214, y: -16 } }
+  - tick: 442
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 318, y: -16 } }
+  - tick: 473
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 214, y: -16 } }
+  - tick: 504
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 110, y: -16 } }
+  # 左右の砲台。砲台の後から左右に横切る援軍。
+  - tick: 576
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.pulse, position: { x: 86, y: -34 } }
+  - tick: 612
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.pulse, position: { x: 298, y: -34 } }
+  - tick: 680
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 154 } }
+  - tick: 710
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 148 } }
+  - tick: 740
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 144 } }
+  # 密集した縦隊を二方向へ分ける。手前で急降下へ引き継ぐ。
+  - tick: 862
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 54, y: -22 } }
+  - tick: 862
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 142, y: -22 } }
+  - tick: 862
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 230, y: -22 } }
+  - tick: 862
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.descent, pattern: pattern.rake, position: { x: 318, y: -22 } }
+  - tick: 957
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 298, y: -16 } }
+  - tick: 983
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 242, y: -16 } }
+  - tick: 1009
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 186, y: -16 } }
+  - tick: 1035
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 130, y: -16 } }
+  - tick: 1061
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 74, y: -16 } }
+  # 離脱する中隊と護衛機。
+  - tick: 1130
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.wake, position: { x: 414, y: 44 } }
+  - tick: 1150
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.wake, position: { x: -30, y: 52 } }
+  - tick: 1200
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 124 } }
+  - tick: 1226
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 147 } }
+  - tick: 1252
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 124 } }
+  - tick: 1278
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 147 } }
+  # SERAPH / 終端。急降下の後も戦闘を継続。
+  - tick: 1560
+    action: { type: spawnEnemy, enemy: enemy.seraph, path: path.seraph, pattern: pattern.seraph, position: { x: 192, y: -60 } }

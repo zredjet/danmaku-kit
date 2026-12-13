@@ -1,0 +1,4 @@
+id: bullet.ion
+version: 1
+asset: bullet.ion
+collision: { radius: 3.2 }

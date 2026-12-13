@@ -1,0 +1,23 @@
+id: path.citadel
+version: 1
+# 初弾は中央に留まり、縦揺れの後は振幅を変えながら水平移動。
+segments:
+  - type: velocity
+    duration: 80
+    velocity: { x: 0, y: 2 }
+  - type: velocity
+    duration: 200
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: y, amplitude: 26, periodTicks: 200 }
+  - type: velocity
+    duration: 408
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 96, periodTicks: 408 }
+  - type: velocity
+    duration: 324
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: -64, periodTicks: 324 }
+  - type: velocity
+    duration: 3168
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 80, periodTicks: 352 }

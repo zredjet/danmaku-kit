@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="24" viewBox="0 0 10 24">
+  <defs>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#40ffff"/><stop offset=".4" stop-color="#00adff"/><stop offset="1" stop-color="#29f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#beam)" d="M0 7 5 0l5 7-3 17H3Z"/>
+  <path fill="#fff" d="M3 6 5 1l2 5-2 13Z"/>
+</svg>

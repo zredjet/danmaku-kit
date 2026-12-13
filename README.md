@@ -43,6 +43,7 @@ npm run build
 | --- | --- | --- |
 | DANMAKU KIT | [`apps/sample-title/index.html`](apps/sample-title/index.html) または `apps/sample-title/dist/index.html` | ボム、属性切替、グレイズ、ランク、アイテムのある 6 波 |
 | LUMEN TIDE | `apps/lumen-tide/dist/index.html` | 海の生き物をモチーフにした 4 波。矢印キー、Shift、Z だけで攻略する |
+| [ORBITFALL](apps/orbitfall/README.md) | [`apps/orbitfall/index.html`](apps/orbitfall/index.html) または `apps/orbitfall/dist/index.html` | 衛星軌道・地球降下・地下炉心施設を攻略する高難度の全 3 面。各面の練習、専用ボス、fxgraph の演出、segraph の効果音 |
 
 サーバーは不要。別の場所へ移すときは各タイトルの `dist` フォルダーごとコピーする。
 直接開いたときは最後にビルドした内容で動くので、ソースや画像を変更したら `npm run build` を再実行する。
@@ -63,7 +64,11 @@ npm install
 npm run check
 ```
 
-`npm run check` は型検査、テスト、両タイトルの content 検証と本番ビルド、別プロジェクトにインストールした Core と CLI の検証を行う。
+`npm run check` は型検査、テスト、3 タイトルの content 検証と本番ビルド、別プロジェクトにインストールした Core と CLI の検証を行う。
+ORBITFALL の開発サーバーは `npm run dev:orbitfall` で起動する。[操作・素材編集・設計の手引き](apps/orbitfall/README.md) を参照。
+
+### DANMAKU KIT と LUMEN TIDE の共通ランタイム
+
 開発サーバーは DANMAKU KIT なら次のコマンド、LUMEN TIDE なら `npm run dev:lumen-tide` で起動する。
 各タイトルの `config/game-definition.yaml` と `content/` の変更はその場で検証される。ゲームの内容を変更するとステージが再開し、
 画像のパスを変更するとテクスチャを読み直す。設定に誤りがあると画面下端に診断が表示され、修正するまで以前の内容で動作する。
@@ -103,6 +108,8 @@ npm run test:browser
 | `npm run validate-content:sample` | sample app の content を validate-content の CLI で検証し、JSON で出力する |
 | `npm run validate-content:lumen-tide` | LUMEN TIDE の設定と content を検証する |
 | `npm run build:lumen-tide` | LUMEN TIDE だけをビルドする |
+| `npm run validate-content:orbitfall` | ORBITFALL の設定と content を検証する |
+| `npm run build:orbitfall` | ORBITFALL だけをビルドする |
 | `npm run pack:local` | Core と CLI の npm パッケージを `dist/packages/` に生成する |
 | `npm run test:packages` | パッケージを再生成し、一時プロジェクトで型検査、起動、復元、CLI 実行を確認する |
 | `npm run validate-content -- --game-definition <file> --content-root <dir> --format human` | 任意の content を検証する。content の最小の例は `docs/content-authoring/examples/`、診断の code ごとの説明は `docs/content-authoring/error-guide.md` にある |

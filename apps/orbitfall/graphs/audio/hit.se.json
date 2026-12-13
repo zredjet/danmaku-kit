@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "description": "敵への命中。中空の短い打音の上を、ガラスの粒と乾いた接触音が先に抜ける。",
+  "audio": {
+    "duration": 0.075,
+    "sampleRate": 32000,
+    "channels": 1,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 676, "min": 561, "max": 794, "unit": "Hz", "label": "基準音"},
+    "ring": {"type": "number", "value": 0, "min": -6, "max": 4, "unit": "dB", "label": "ガラスの反響"},
+    "trim": {"type": "number", "value": -14, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 169, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "blink": "duration * 0.19",
+    "bodyPitch": "$pitch * 0.49"
+  },
+  "nodes": {
+    "dust": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 1"},
+    "tick": {"type": "filter.biquad", "in": "dust", "mode": "bandpass", "freq": 2420, "q": 0.8, "slope": "12", "makeupGain": 5.6},
+    "tip": {"type": "env.decay", "in": "tick", "attack": 0.00055, "decay": "$blink", "curve": 2.2},
+    "knock": {
+      "type": "phys.membrane",
+      "freq": "$bodyPitch",
+      "pitchDrop": 9,
+      "dropTime": 0.009,
+      "decay": 0.062,
+      "brightness": 0.65,
+      "strike": 0.0012,
+      "modes": 7,
+      "spread": 0.09,
+      "seed": "$seed + 3"
+    },
+    "shard": {
+      "type": "phys.modal",
+      "material": "glass",
+      "freq": {"from": "$pitch * 2.5", "to": "$pitch * 1.88", "start": 0, "end": 0.034, "ease": "outQuad", "curve": "exp"},
+      "decay": 0.044,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.28,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "glassChip": {"type": "filter.biquad", "in": "shard", "mode": "highpass", "freq": 1000, "q": 0.72, "slope": "24", "makeupGain": "$ring"},
+    "chip": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch * 1.2", "to": "$pitch * 0.72", "start": 0, "end": "$blink", "ease": "outQuad", "curve": "exp"},
+      "ratio": 2.78,
+      "index": 1.15,
+      "modDecay": 0.008,
+      "feedback": 0.035
+    },
+    "chipTail": {"type": "env.decay", "in": "chip", "attack": 0.0007, "decay": 0.048, "curve": 2.7},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "tip",
+      "gain1": -2.8,
+      "in2": "knock",
+      "gain2": -6,
+      "offset2": 0.0011,
+      "in3": "glassChip",
+      "gain3": -1,
+      "offset3": 0.002,
+      "in4": "chipTail",
+      "gain4": -8,
+      "offset4": 0.0034,
+      "masterGain": "$trim"
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 5820, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "limit": {"type": "dyn.limiter", "in": "shape", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.011},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

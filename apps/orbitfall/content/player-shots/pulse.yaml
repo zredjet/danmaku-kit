@@ -1,0 +1,9 @@
+id: playerShot.pulse
+version: 1
+asset: shot.pulse
+collision: { radius: 6 }
+damage: 5
+fire: { intervalTicks: 3 }
+projectile:
+  velocity: { x: 0, y: -12.5 }
+  lifetimeTicks: 44

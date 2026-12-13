@@ -1,0 +1,6 @@
+id: enemy.seraph
+version: 1
+asset: enemy.seraph
+collision: { radius: 36 }
+hp: 990
+score: 12000

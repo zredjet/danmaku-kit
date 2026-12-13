@@ -1,0 +1,9 @@
+id: player.nova
+version: 1
+asset: player.nova
+movement: { speed: 4.8, focusSpeed: 2 }
+collision: { radius: 2.2 }
+graze: { radius: 11, oncePerBullet: true }
+life: { initialLives: 3, invincibleTicksAfterHit: 126 }
+shot: { definition: playerShot.pulse }
+bomb: { definition: bomb.flux }

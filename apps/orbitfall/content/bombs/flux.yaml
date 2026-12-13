@@ -1,0 +1,10 @@
+id: bomb.flux
+version: 1
+asset: fx.bomb
+cost: 1
+inventory: { initialBombs: 2, maxBombs: 2, refill: { type: none } }
+invincibleTicks: 100
+effects:
+  - { type: clearBullets, target: enemyBullet, radius: fullScreen, scorePerBullet: 5 }
+  - { type: damageEnemies, damage: 65, radius: fullScreen }
+  - { type: emitEvent, event: bombUsed }

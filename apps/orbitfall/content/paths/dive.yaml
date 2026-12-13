@@ -1,0 +1,8 @@
+id: path.dive
+version: 1
+# グループの出現間隔で機体ごとの蛇行の位相をずらす。
+segments:
+  - type: velocity
+    duration: 168
+    velocity: { x: 0, y: 3.25 }
+    offset: { type: sine, axis: x, amplitude: 32, periodTicks: 120 }

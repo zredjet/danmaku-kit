@@ -1,0 +1,8 @@
+id: path.skim_west
+version: 1
+# x=412 から東行きの編隊と逆位相で横断。
+segments:
+  - type: velocity
+    duration: 164
+    velocity: { x: -3, y: 0.375 }
+    offset: { type: sine, axis: y, amplitude: -18, periodTicks: 90 }

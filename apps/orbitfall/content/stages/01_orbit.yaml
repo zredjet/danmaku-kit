@@ -1,0 +1,67 @@
+id: stage.01_orbit
+version: 1
+difficulties: [normal]
+timeline:
+  # 01 / 軌道防衛線。段違いに横切る追尾編隊。
+  - tick: 18
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 54 } }
+  - tick: 47
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 54 } }
+  - tick: 76
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 54 } }
+  - tick: 105
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 54 } }
+  - tick: 149
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 116 } }
+  - tick: 178
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 116 } }
+  - tick: 207
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 116 } }
+  - tick: 236
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 116 } }
+  # 左右舷の中型機が扇を重ねる。中央を抜けた後は急降下に備える。
+  - tick: 305
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.split, position: { x: -30, y: 48 } }
+  - tick: 343
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.split, position: { x: 414, y: 108 } }
+  - tick: 444
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 64, y: -16 } }
+  - tick: 474
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 320, y: -16 } }
+  - tick: 504
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 128, y: -16 } }
+  - tick: 534
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 256, y: -16 } }
+  # 重装機の二重リング。護衛機が奥から合流。
+  - tick: 620
+    action: { type: spawnEnemy, enemy: enemy.bastion, path: path.bulkhead, pattern: pattern.pulse, position: { x: 192, y: -34 } }
+  - tick: 668
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 126 } }
+  - tick: 708
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 126 } }
+  - tick: 748
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 72 } }
+  - tick: 788
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 72 } }
+  # 船団の合間を縫って中央へ。最後の小隊が左右に分かれる。
+  - tick: 894
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_west, pattern: pattern.wake, position: { x: 414, y: 48 } }
+  - tick: 926
+    action: { type: spawnEnemy, enemy: enemy.manta, path: path.strafe_east, pattern: pattern.wake, position: { x: -30, y: 86 } }
+  - tick: 996
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 192, y: -16 } }
+  - tick: 1032
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 100, y: -16 } }
+  - tick: 1032
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.dive, pattern: pattern.needle, position: { x: 284, y: -16 } }
+  - tick: 1140
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 60 } }
+  - tick: 1140
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 134 } }
+  - tick: 1188
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_east, pattern: pattern.tracer, position: { x: -28, y: 60 } }
+  - tick: 1188
+    action: { type: spawnEnemy, enemy: enemy.dart, path: path.skim_west, pattern: pattern.tracer, position: { x: 412, y: 134 } }
+  # WARDEN / 終端。退場しない。
+  - tick: 1440
+    action: { type: spawnEnemy, enemy: enemy.warden, path: path.warden, pattern: pattern.warden, position: { x: 192, y: -60 } }

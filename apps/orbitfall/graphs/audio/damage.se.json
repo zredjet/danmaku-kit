@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "description": "自機のシールドが裂ける。間を空けた二度の下降、低い反発、位相のずれた短い残響。",
+  "audio": {
+    "duration": 0.444,
+    "sampleRate": 32000,
+    "channels": 1,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 784, "min": 651, "max": 921, "unit": "Hz", "label": "基準音"},
+    "breaker": {"type": "number", "value": -3, "min": -9, "max": 0, "unit": "dB", "label": "再下降の勢い"},
+    "trim": {"type": "number", "value": -11, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 544, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "breakAt": "duration * 0.26",
+    "echoAt": "$breakAt + 0.009"
+  },
+  "nodes": {
+    "metal": {
+      "type": "phys.modal",
+      "material": "metal",
+      "freq": "$pitch * 1.5",
+      "decay": 0.178,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.55,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "fall": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch", "to": "$pitch * 0.34", "start": 0, "end": 0.104, "ease": "inOutQuad", "curve": "exp"},
+      "ratio": 1.417,
+      "index": 2.9,
+      "modDecay": 0.047,
+      "feedback": 0.16
+    },
+    "collapse": {"type": "env.decay", "in": "fall", "attack": 0.0015, "decay": 0.148, "curve": 1.46},
+    "follow": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch * 0.69", "to": "$pitch * 0.13", "start": 0, "end": 0.209, "ease": "outQuad", "curve": "exp"},
+      "ratio": 2.57,
+      "index": 2.27,
+      "modDecay": 0.097,
+      "feedback": 0.18
+    },
+    "answer": {"type": "env.decay", "in": "follow", "attack": 0.0026, "decay": 0.303, "curve": 1.92},
+    "shield": {
+      "type": "phys.membrane",
+      "freq": "$pitch * 0.154",
+      "pitchDrop": 12,
+      "dropTime": 0.042,
+      "decay": 0.291,
+      "brightness": 0.7,
+      "strike": 0.0012,
+      "modes": 7,
+      "spread": 0.09,
+      "seed": "$seed + 3"
+    },
+    "fracture": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 1"},
+    "cracks": {
+      "type": "filter.biquad",
+      "in": "fracture",
+      "mode": "bandpass",
+      "freq": {"from": 3660, "to": 920, "start": 0, "end": 0.099, "ease": "outQuad", "curve": "exp"},
+      "q": 0.85,
+      "slope": "12",
+      "makeupGain": 6
+    },
+    "split": {"type": "env.decay", "in": "cracks", "attack": 0.0008, "decay": 0.2, "curve": 2.4},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "metal",
+      "gain1": -8,
+      "in2": "collapse",
+      "gain2": -2.6,
+      "offset2": 0.003,
+      "in3": "split",
+      "gain3": -5,
+      "in4": "answer",
+      "gain4": "$breaker",
+      "offset4": "$breakAt",
+      "in5": "shield",
+      "gain5": -6,
+      "offset5": "$echoAt",
+      "masterGain": "$trim",
+      "offset1": 0.00038
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 4660, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "limit": {"type": "dyn.limiter", "in": "shape", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.04},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

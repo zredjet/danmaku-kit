@@ -1,0 +1,37 @@
+id: pattern.seraph
+version: 1
+steps:
+  - wait: 90
+  # 翼を広げる。交互に内向きへ回り込む二色の扇。
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 56, fan: { count: 8, spreadDeg: 56 }, speed: 2.6 }
+        - fire: { bullet: bullet.rose, angleDeg: 124, fan: { count: 8, spreadDeg: 56 }, speed: 2.6 }
+        - wait: 14
+        - fire: { bullet: bullet.ion, angleDeg: 67, fan: { count: 8, spreadDeg: 56 }, speed: 2.6 }
+        - fire: { bullet: bullet.ion, angleDeg: 113, fan: { count: 8, spreadDeg: 56 }, speed: 2.6 }
+        - wait: 18
+        - fire: { bullet: bullet.sun, aim: player, fan: { count: 3, spreadDeg: 28 }, speed: 3.4, stream: { count: 2, speedStep: 0.75 } }
+        - wait: 28
+  # 放射の間を縫って回り込む。機体の急降下直前は拡散だけにする。
+  - repeat:
+      count: 2
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 0, radial: { count: 36 }, speed: 2.2 }
+        - wait: 15
+        - fire: { bullet: bullet.rose, angleDeg: 5, radial: { count: 36 }, speed: 2.2 }
+        - wait: 15
+        - fire: { bullet: bullet.ion, angleDeg: 0, radial: { count: 36 }, speed: 2.2 }
+        - wait: 34
+  - wait: 30
+  # 低空掃射。低速の尾を残しながら、照準を更新して自機の後を追う。
+  - repeat:
+      count: 6
+      steps:
+        - fire: { bullet: bullet.ion, aim: player, speed: 2.35, stream: { count: 3, speedStep: 0.8 } }
+        - wait: 11
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 9, spreadDeg: 112 }, speed: 1.85 }
+        - wait: 13
+  - wait: 38
+  - loop: 1

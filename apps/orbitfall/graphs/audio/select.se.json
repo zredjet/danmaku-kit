@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "description": "コックピットの決定音。ガラスの点と D から A へ上がる二音が短く重なる。",
+  "audio": {
+    "duration": 0.17,
+    "sampleRate": 32000,
+    "channels": 1,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 587.33, "min": 487, "max": 690, "unit": "Hz", "label": "基準音"},
+    "shine": {"type": "number", "value": -11, "min": -20, "max": -5, "unit": "dB", "label": "きらめき"},
+    "trim": {"type": "number", "value": -13, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 41, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "stepAt": "duration * 0.185",
+    "tick": "$stepAt * 0.53"
+  },
+  "nodes": {
+    "pilot": {
+      "type": "seq.notes",
+      "wave": "triangle",
+      "attack": 0.0016,
+      "decay": 0.083,
+      "sustain": 0.11,
+      "release": 0.039,
+      "poly": true,
+      "notes": [{"at": 0, "freq": "$pitch", "dur": 0.024, "gain": -1}, {"at": "$stepAt", "freq": "semi($pitch, 7)", "dur": 0.072, "gain": 0}]
+    },
+    "ping": {
+      "type": "phys.modal",
+      "material": "glass",
+      "freq": "$pitch * 2",
+      "decay": 0.08,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.62,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "sheen": {"type": "osc.fm", "freq": "semi($pitch, 19)", "ratio": 2.1, "index": 0.82, "modDecay": 0.025, "feedback": 0.035},
+    "returnLight": {"type": "env.decay", "in": "sheen", "attack": 0.0016, "decay": 0.107, "curve": 2.35},
+    "contact": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 1"},
+    "tap": {"type": "env.decay", "in": "contact", "attack": 0.00048, "decay": "$tick", "curve": 2.5},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "pilot",
+      "gain1": -1,
+      "in2": "ping",
+      "gain2": -7,
+      "in3": "returnLight",
+      "gain3": "$shine",
+      "offset3": "$stepAt",
+      "in4": "tap",
+      "gain4": -14,
+      "masterGain": "$trim",
+      "offset2": 0.00028
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 4580, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "limit": {"type": "dyn.limiter", "in": "shape", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.018},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

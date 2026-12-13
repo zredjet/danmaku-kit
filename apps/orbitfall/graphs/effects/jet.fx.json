@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "description": "ORBITFALL / 機体後部のイオン噴流。噴射口の中心 (16, 8) を機体の下端に合わせて使う。",
+  "canvas": {"size":[32,48],"frames":8,"fps":30,"loop":true,"anchor":[0.5,0.16666666666666666]},
+  "params": {
+    "color": {"type":"color","value":"#18ebff","label":"発光色"},
+    "size": {"type":"number","value":0.64,"min":0.47,"max":0.69,"label":"噴射の長さ"}
+  },
+  "nodes": {
+    "exhaust": {"type":"shape.line","start":[0.5,0.175],"end":[0.5,"0.165 + $size * (0.97 + 0.043 * sin(TAU*t) + 0.035 * sin(TAU*t*3))"],"width":"0.285 + 0.018 * sin(TAU*t*2)","softness":0.095,"taper":1,"taperSide":"end"},
+    "flow": {"type":"noise.fbm","scale":3,"octaves":3,"tile":true,"offset":[0,"-t"],"seed":94},
+    "heat": {"type":"distort.displace","in":"exhaust","map":"flow","amount":0.035},
+    "nozzle": {"type":"shape.line","start":[0.5,0.176],"end":[0.5,"0.168 + $size * (0.47 + 0.074 * cos(t*TAU*2))"],"width":0.14,"softness":0.025,"taper":1,"taperSide":"end"},
+    "ion": {"type":"shape.circle","radius":0.026,"softness":0.008},
+    "stream": {"type":"particle.emit","in":"ion","origin":[0.5,0.2],"area":[0.16,0],"direction":90,"spread":11,"distance":"$size * 1.38","distanceJitter":0.34,"life":0.92,"stagger":1,"ease":"inQuad","scaleStart":1.1,"scaleEnd":0.5,"scaleJitter":0.12,"fadeIn":0.23,"fadeOut":0.38,"align":true,"velocityStretch":0.65,"seed":12},
+    "haze": {"type":"color.opacity","in":"heat","opacity":"0.69 + 0.085 * sin(TAU*t)"},
+    "jet": {"type":"composite.layers","in1":"haze","in2":"stream","in3":"nozzle","mode":"max"},
+    "plasma": {"type":"color.ramp","in":"jet","stops":[[0,"#00000000"],[0.19,"alpha(hue($color,38),0.55)"],[0.54,"hue($color,12)"],[0.75,"$color"],[1,"lighten($color,0.9)"]]},
+    "finish": {"type":"filter.glow","in":"plasma","radiusPx":3,"strength":1.5,"color":"hue($color,17)","mode":"behind"},
+    "out": {"type":"output.spritesheet","in":"finish","columns":4}
+  }
+}

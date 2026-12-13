@@ -1,0 +1,35 @@
+id: pattern.warden
+version: 1
+steps:
+  - wait: 95
+  # 層 1。回転する三重リングの間を狙わせる。ボス自身の旋回で中心もずれる。
+  - repeat:
+      count: 2
+      steps:
+        - fire: { bullet: bullet.ion, angleDeg: 0, radial: { count: 32 }, speed: 1.95 }
+        - wait: 17
+        - fire: { bullet: bullet.ion, angleDeg: 3.75, radial: { count: 32 }, speed: 1.95 }
+        - wait: 17
+        - fire: { bullet: bullet.ion, angleDeg: 7.5, radial: { count: 32 }, speed: 1.95 }
+        - wait: 27
+        - fire: { bullet: bullet.sun, aim: player, fan: { count: 3, spreadDeg: 32 }, speed: 2.9 }
+        - wait: 35
+  # 層 2。二連の扇を一枚ずつずらし、抜け道に自機狙いを重ねる。
+  - repeat:
+      count: 2
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 15, spreadDeg: 126 }, speed: 2.05, stream: { count: 2, speedStep: 0.5 } }
+        - wait: 28
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 14, spreadDeg: 117 }, speed: 2.05 }
+        - wait: 20
+        - fire: { bullet: bullet.ion, aim: player, fan: { count: 5, spreadDeg: 48 }, speed: 3.45 }
+        - wait: 36
+  # 層 3。大弾の筋を横へ運ぶ。次のリングに備えて終わりに間を置く。
+  - repeat:
+      count: 4
+      steps:
+        - fire: { bullet: bullet.sun, aim: player, speed: 2.55, stream: { count: 3, speedStep: 0.7 } }
+        - fire: { bullet: bullet.rose, angleDeg: 0, radial: { count: 20 }, speed: 1.8 }
+        - wait: 22
+  - wait: 40
+  - loop: 1

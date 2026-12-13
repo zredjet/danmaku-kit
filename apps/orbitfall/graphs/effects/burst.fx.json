@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "description": "ORBITFALL / 小型機の撃破。外側の破片が先に飛び、赤い輪郭の内側から火球がほどける。",
+  "canvas": {"size":[96,96],"frames":12,"fps":30,"loop":false,"anchor":[0.5,0.5]},
+  "params": {
+    "color": {"type":"color","value":"#ff7f18","label":"発光色"},
+    "size": {"type":"number","value":0.39,"min":0.29,"max":0.41,"label":"広がり"}
+  },
+  "nodes": {
+    "shell": {"type":"shape.blob","radius":{"keys":[[0,"$size * 0.25","outCubic"],[0.33,"$size * 0.66"],[1,"$size * 0.73"]]},"lobes":7,"harmonics":4,"wobble":0.24,"phase":"t * 0.52","rotation":10,"softness":"min(0.08,radius * 0.63)","seed":24},
+    "gas": {"type":"color.opacity","in":"shell","opacity":0.58},
+    "core": {"type":"shape.circle","radius":{"from":"$size * 0.14","to":"$size * 0.55","ease":"outCubic","end":0.45},"softness":"radius * 0.82"},
+    "cloud": {"type":"composite.layers","in1":"gas","in2":"core","mode":"max"},
+    "turbulence": {"type":"noise.fbm","scale":"2.4 / $size","octaves":4,"evolve":"t * 0.67","seed":91},
+    "plume": {"type":"distort.displace","in":"cloud","map":"turbulence","amount":"$size * (0.17 + t * 0.21)"},
+    "ignition": {"type":"color.ramp","in":"plume","stops":[[0,"#00000000"],[0.14,"alpha(darken(hue($color,-32),0.62),0.76)"],[0.26,"hue($color,-23)"],[0.48,"$color"],[0.69,"lighten(hue($color,19),0.31)"],[0.89,"lighten(hue($color,24),0.74)"],[1,"lighten($color,0.98)"]]},
+    "burnout": {"type":"filter.dissolve","in":"ignition","scale":"2.9 / $size","seed":57,"amount":{"keys":[[0.15,0],[0.38,0.43],[0.66,0.58],[0.95,0.98]]},"softness":0.056,"edgeWidth":0.086,"edgeColor":"hue($color,-16)"},
+    "embers": {"type":"color.opacity","in":"burnout","opacity":{"from":1,"to":0,"start":0.51,"end":0.95}},
+    "hotMetal": {"type":"shape.line","start":["0.5 - $size * 0.11",0.5],"end":["0.5 + $size * 0.11",0.5],"width":"$size * 0.057","taper":0.85,"taperSide":"start","softness":0.003},
+    "ejecta": {"type":"particle.emit","in":"hotMetal","count":23,"distance":"$size * 1.03","distanceJitter":0.29,"life":0.8,"stagger":0.42,"ease":"outCubic","scaleStart":1.55,"scaleEnd":0.4,"scaleJitter":0.31,"fadeIn":0,"fadeOut":0.38,"align":true,"mode":"max","seed":4},
+    "ash": {"type":"shape.circle","radius":"$size * 0.033","softness":"radius * 0.45"},
+    "sparks": {"type":"particle.emit","in":"ash","count":22,"distance":"$size * 0.97","distanceJitter":0.53,"start":0.1,"life":0.64,"stagger":0.96,"ease":"outQuad","scaleStart":1.1,"scaleEnd":0.63,"scaleJitter":0.31,"fadeIn":0.07,"fadeOut":0.28,"twinkle":0.27,"mode":"max","seed":12},
+    "blast": {"type":"shape.star","outerRadius":{"keys":[[0,"$size * 0.62","outQuad"],[0.12,"$size"],[0.4,0.04]]},"innerRadius":"outerRadius * 0.16","points":4,"rotation":6,"softness":0.017,"sharpness":0.51},
+    "flash": {"type":"color.opacity","in":"blast","opacity":{"from":1,"to":0,"start":0.15,"end":0.36}},
+    "fragments": {"type":"composite.layers","in1":"sparks","in2":"ejecta","in3":"flash","mode":"max"},
+    "incandescent": {"type":"color.ramp","in":"fragments","stops":[[0,"#00000000"],[0.21,"hue($color,-16)"],[0.55,"$color"],[0.78,"hue($color,19)"],[1,"lighten(hue($color,20),0.84)"]]},
+    "debris": {"type":"composite.layers","in1":"embers","in2":"incandescent","mode":"screen"},
+    "finish": {"type":"filter.glow","in":"debris","radiusPx":"$size * 10","strength":1.18,"color":"hue($color,-8)","mode":"behind"},
+    "out": {"type":"output.spritesheet","in":"finish","columns":4}
+  }
+}

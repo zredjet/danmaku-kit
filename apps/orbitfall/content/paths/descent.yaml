@@ -1,0 +1,8 @@
+id: path.descent
+version: 1
+# 密集隊列の左右の間を空けたまま降下する。
+segments:
+  - type: velocity
+    duration: 218
+    velocity: { x: 0, y: 2.5 }
+    offset: { type: sine, axis: x, amplitude: -18, periodTicks: 110 }

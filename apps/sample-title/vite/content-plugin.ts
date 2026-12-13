@@ -69,10 +69,10 @@ export function sampleTitleContentPlugin(paths: ValidateContentSourcePaths): Plu
       if (content.warning !== null) {
         this.warn(content.warning);
       }
-      const sprites = embedFrom
-        ? await readEmbeddedSprites(content.assetManifest, embedFrom, (file) => this.addWatchFile(file))
+      const assets = embedFrom
+        ? await readEmbeddedAssets(content.assetManifest, embedFrom, (file) => this.addWatchFile(file))
         : undefined;
-      return gameDefinitionModuleCode(content, sprites);
+      return gameDefinitionModuleCode(content, assets);
     },
     configureServer(server) {
       let pending = Promise.resolve();
@@ -116,37 +116,40 @@ export async function createGameDefinitionModule(paths: ValidateContentSourcePat
   return Object.freeze({ ok: true, code: gameDefinitionModuleCode(loaded), warning: loaded.warning });
 }
 
-/** file: では Phaser が隣の画像を XHR で取得できない。検証済みの sprite だけを bundle に含める。 */
-async function readEmbeddedSprites(
+/** file: の XHR / fetch 制限に備え、検証済みの sprite、PNG エフェクトと WAV を埋め込む。 */
+async function readEmbeddedAssets(
   manifest: RuntimeAssetManifest,
   publicDir: string,
   watch: (file: string) => void,
 ): Promise<Map<string, string>> {
-  const sprites = new Map<string, string>();
+  const assets = new Map<string, string>();
   for (const entry of Object.values(manifest.assets)) {
-    if (entry.type !== "sprite" || sprites.has(entry.path)) {
+    const extension = path.extname(entry.path).slice(1).toLowerCase();
+    const supported = entry.type === "sprite" || (entry.type === "effect" && extension === "png")
+      || (entry.type === "audio" && extension === "wav");
+    if (!supported || assets.has(entry.path)) {
       continue;
     }
     const file = path.join(publicDir, entry.path);
     watch(file);
     try {
-      const extension = path.extname(file).slice(1).toLowerCase();
       const subtype = extension === "svg" ? "svg+xml" : extension === "jpg" ? "jpeg" : extension;
-      sprites.set(entry.path, `data:image/${subtype};base64,${await readFile(file, "base64")}`);
+      const mime = entry.type === "audio" ? "audio/wav" : `image/${subtype}`;
+      assets.set(entry.path, `data:${mime};base64,${await readFile(file, "base64")}`);
     } catch (error) {
-      // 存在しない画像は通常の読み込み失敗と同じく、runtime で required / fallback を判定する。
+      // 存在しない素材は通常の読み込み失敗と同じく、runtime で required / fallback を判定する。
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         throw error;
       }
     }
   }
-  return sprites;
+  return assets;
 }
 
-function gameDefinitionModuleCode(content: Extract<ValidatedContent, { ok: true }>, sprites = new Map<string, string>()): string {
+function gameDefinitionModuleCode(content: Extract<ValidatedContent, { ok: true }>, assets = new Map<string, string>()): string {
   return `export default ${JSON.stringify(content.definition)};\n`
     + `export const assetManifest = ${JSON.stringify(content.assetManifest)};\n`
-    + `export const embeddedSprites = new Map(${JSON.stringify([...sprites])});\n`;
+    + `export const embeddedAssets = new Map(${JSON.stringify([...assets])});\n`;
 }
 
 /**

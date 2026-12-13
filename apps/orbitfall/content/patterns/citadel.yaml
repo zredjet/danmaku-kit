@@ -1,0 +1,42 @@
+id: pattern.citadel
+version: 1
+steps:
+  - wait: 90
+  # 施設の隔壁。弾列が階段状にずれていく。中央に留まると最初の直線に当たる。
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 21, spreadDeg: 140 }, speed: 1.95 }
+        - wait: 14
+        - fire: { bullet: bullet.rose, angleDeg: 92.25, fan: { count: 21, spreadDeg: 140 }, speed: 1.95 }
+        - wait: 14
+        - fire: { bullet: bullet.rose, angleDeg: 94.75, fan: { count: 21, spreadDeg: 140 }, speed: 1.95 }
+        - wait: 16
+        - fire: { bullet: bullet.sun, aim: player, fan: { count: 3, spreadDeg: 24 }, speed: 3.1 }
+        - wait: 26
+  # 逆方向に回る四層の環。遅い大弾と速い小弾は向きも色も分ける。
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.ion, angleDeg: 6.75, radial: { count: 40 }, speed: 2.4 }
+        - wait: 13
+        - fire: { bullet: bullet.ion, angleDeg: 4.5, radial: { count: 40 }, speed: 2.4 }
+        - wait: 13
+        - fire: { bullet: bullet.ion, angleDeg: 2.25, radial: { count: 40 }, speed: 2.4 }
+        - wait: 13
+        - fire: { bullet: bullet.ion, angleDeg: 0, radial: { count: 40 }, speed: 2.4 }
+        - wait: 14
+        - fire: { bullet: bullet.sun, angleDeg: 7.5, radial: { count: 24 }, speed: 1.65 }
+        - wait: 26
+  # 照準を取り直す 5 方向の列を、交互に出る扇と合わせる。
+  - repeat:
+      count: 3
+      steps:
+        - fire: { bullet: bullet.sun, aim: player, fan: { count: 5, spreadDeg: 60 }, speed: 2.1, stream: { count: 3, speedStep: 0.65 } }
+        - wait: 21
+        - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 17, spreadDeg: 128 }, speed: 2.5 }
+        - wait: 19
+        - fire: { bullet: bullet.ion, angleDeg: 90, fan: { count: 16, spreadDeg: 120 }, speed: 2.5 }
+        - wait: 32
+  - wait: 32
+  - loop: 1

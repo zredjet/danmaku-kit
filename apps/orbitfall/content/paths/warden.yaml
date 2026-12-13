@@ -1,0 +1,19 @@
+id: path.warden
+version: 1
+# 出現時の y=-60 から y=100 まで進入。大きな旋回の間に縦の振りを入れる。
+segments:
+  - type: velocity
+    duration: 80
+    velocity: { x: 0, y: 2 }
+  - type: velocity
+    duration: 336
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 76, periodTicks: 336 }
+  - type: velocity
+    duration: 144
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: y, amplitude: 32, periodTicks: 144 }
+  - type: velocity
+    duration: 3200
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: -78, periodTicks: 320 }

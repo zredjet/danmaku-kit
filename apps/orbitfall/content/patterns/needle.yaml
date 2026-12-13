@@ -1,0 +1,8 @@
+id: pattern.needle
+version: 1
+steps:
+  # 急降下の序盤だけ速い二連発。自機付近で発射しない。
+  - wait: 24
+  - fire: { bullet: bullet.ion, aim: player, speed: 2.6, stream: { count: 2, speedStep: 0.9 } }
+  - wait: 27
+  - fire: { bullet: bullet.rose, aim: player, fan: { count: 3, spreadDeg: 38 }, speed: 3 }

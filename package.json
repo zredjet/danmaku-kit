@@ -13,9 +13,9 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build -w @danmaku-kit/sample-title && npm run build:lumen-tide",
+    "build": "npm run build -w @danmaku-kit/sample-title && npm run build:lumen-tide && npm run build:orbitfall",
     "build:lumen-tide": "vite build --config apps/lumen-tide/vite.config.ts",
-    "check": "npm run typecheck && npm test && npm run validate-content:sample && npm run validate-content:lumen-tide && npm run build && npm run test:packages",
+    "check": "npm run typecheck && npm test && npm run validate-content:sample && npm run validate-content:lumen-tide && npm run validate-content:orbitfall && npm run build && npm run test:packages",
     "dev": "npm run dev -w @danmaku-kit/sample-title",
     "dev:lumen-tide": "vite --config apps/lumen-tide/vite.config.ts",
     "pack:local": "node scripts/pack-local.mjs",
@@ -23,11 +23,14 @@
     "generate-sine-table": "node packages/core/scripts/generate-sine-table.mjs",
     "test": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"tools/*/src/**/*.test.ts\" \"apps/*/src/**/*.test.ts\" \"apps/*/vite/**/*.test.ts\" \"tests/**/*.test.ts\" \"tests/**/*.test.mjs\"",
     "test:browser": "npm run test:browser -w @danmaku-kit/sample-title --",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tools/validate-content/tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/sample-title/tsconfig.json && tsc --noEmit -p apps/sample-title/tsconfig.runtime.json && tsc --noEmit -p apps/sample-title/tsconfig.node.json && tsc --noEmit -p apps/sample-title/tsconfig.e2e.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tools/validate-content/tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/sample-title/tsconfig.json && tsc --noEmit -p apps/sample-title/tsconfig.runtime.json && tsc --noEmit -p apps/sample-title/tsconfig.node.json && tsc --noEmit -p apps/sample-title/tsconfig.e2e.json && tsc --noEmit -p apps/orbitfall/tsconfig.json",
     "validate-content": "node --experimental-strip-types tools/validate-content/src/cli-entry.ts",
     "validate-content:sample": "npm run validate-content -- --game-definition apps/sample-title/config/game-definition.yaml --content-root apps/sample-title/content --format json",
     "validate-content:lumen-tide": "npm run validate-content -- --game-definition apps/lumen-tide/config/game-definition.yaml --content-root apps/lumen-tide/content --format json",
-    "update-validate-content-goldens": "node tools/validate-content/scripts/update-goldens.mjs"
+    "update-validate-content-goldens": "node tools/validate-content/scripts/update-goldens.mjs",
+    "dev:orbitfall": "vite --config apps/orbitfall/vite.config.ts",
+    "build:orbitfall": "vite build --config apps/orbitfall/vite.config.ts",
+    "validate-content:orbitfall": "npm run validate-content -- --game-definition apps/orbitfall/config/game-definition.yaml --content-root apps/orbitfall/content --format json"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",

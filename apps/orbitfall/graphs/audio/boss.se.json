@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "description": "大型機の崩壊。短い亀裂から低い二段衝撃に移り、尾を引く機械音が粒状にほどける。",
+  "audio": {
+    "duration": 1.15,
+    "sampleRate": 32000,
+    "channels": 2,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 81, "min": 67, "max": 95, "unit": "Hz", "label": "基準音"},
+    "rumble": {"type": "number", "value": -5, "min": -11, "max": 0, "unit": "dB", "label": "崩壊の重さ"},
+    "trim": {"type": "number", "value": -8, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 952, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "collapse": "duration * 0.15",
+    "after": "$collapse + 0.035",
+    "evaporate": "duration * 0.84"
+  },
+  "nodes": {
+    "hull": {
+      "type": "phys.modal",
+      "material": "metal",
+      "freq": "$pitch * 5.9",
+      "decay": 0.318,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.28,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "rip": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 1"},
+    "crash": {"type": "env.decay", "in": "rip", "attack": 0.0011, "decay": 0.116, "curve": 2.2},
+    "wave": {
+      "type": "phys.membrane",
+      "freq": "$pitch * 1.43",
+      "pitchDrop": 22,
+      "dropTime": 0.046,
+      "decay": 0.378,
+      "brightness": 0.79,
+      "strike": 0.0012,
+      "modes": 7,
+      "spread": 0.09,
+      "seed": "$seed + 3"
+    },
+    "wake": {
+      "type": "phys.membrane",
+      "freq": "$pitch * 0.79",
+      "pitchDrop": 24,
+      "dropTime": 0.086,
+      "decay": 0.708,
+      "brightness": 0.85,
+      "strike": 0.0012,
+      "modes": 7,
+      "spread": 0.09,
+      "seed": "$seed + 6"
+    },
+    "lava": {"type": "noise.color", "color": "white", "stereo": false, "seed": "$seed + 2"},
+    "roll": {
+      "type": "filter.biquad",
+      "in": "lava",
+      "mode": "lowpass",
+      "freq": {"keys": [[0, 4380, "outCubic"], ["$collapse", 810, "linear"], ["$after", 4180, "outQuad"], ["$evaporate", 195]]},
+      "q": 0.86,
+      "slope": "12",
+      "makeupGain": 7.6
+    },
+    "rumble": {"type": "env.decay", "in": "roll", "attack": 0.105, "decay": 0.981, "curve": 1.86},
+    "particles": {
+      "type": "noise.crackle",
+      "density": {"from": 356, "to": 8, "start": 0, "end": 0.701, "ease": "outQuad", "curve": "exp"},
+      "sharpness": 0.28,
+      "variation": 0.65,
+      "seed": "$seed + 5",
+      "stereo": true
+    },
+    "sparks": {"type": "env.decay", "in": "particles", "attack": 0.078, "decay": 0.852, "curve": 1.62},
+    "core": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch * 6.13", "to": "$pitch * 0.97", "start": 0, "end": 0.625, "ease": "outQuad", "curve": "exp"},
+      "ratio": 1.469,
+      "index": 4.3,
+      "modDecay": 0.348,
+      "feedback": 0.39
+    },
+    "lastSpin": {"type": "env.decay", "in": "core", "attack": 0.02, "decay": 0.742, "curve": 2.05},
+    "mix": {
+      "type": "mix.layers",
+      "in1": "hull",
+      "gain1": -5,
+      "in2": "crash",
+      "gain2": -4,
+      "in3": "wave",
+      "gain3": -3,
+      "offset3": 0.003,
+      "in4": "wake",
+      "gain4": "$rumble",
+      "offset4": "$collapse",
+      "in5": "rumble",
+      "gain5": -5.5,
+      "in6": "sparks",
+      "gain6": -7,
+      "offset6": "$after",
+      "pan6": 0.12,
+      "in7": "lastSpin",
+      "gain7": -8.5,
+      "offset7": "$collapse",
+      "pan7": -0.11,
+      "masterGain": "$trim",
+      "offset1": 0.0004
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 6700, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "echo": {
+      "type": "space.delay",
+      "in": "shape",
+      "time": 0.13,
+      "timeR": 0.193,
+      "feedback": 0.22,
+      "damp": 0.35,
+      "highpass": 490,
+      "pingPong": true,
+      "mix": 0.12
+    },
+    "limit": {"type": "dyn.limiter", "in": "echo", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.15},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

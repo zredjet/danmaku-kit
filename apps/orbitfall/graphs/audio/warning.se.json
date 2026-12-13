@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "description": "接近警報。三全音を行き来する二つのパルスの隙間を空け、低い搬送音だけが短く残る。",
+  "audio": {
+    "duration": 0.608,
+    "sampleRate": 32000,
+    "channels": 1,
+    "loop": false
+  },
+  "params": {
+    "pitch": {"type": "number", "value": 739.99, "min": 614, "max": 869, "unit": "Hz", "label": "基準音"},
+    "carrier": {"type": "number", "value": -7.5, "min": -16, "max": -3, "unit": "dB", "label": "搬送音の強さ"},
+    "trim": {"type": "number", "value": -11, "min": -24, "max": 0, "unit": "dB", "label": "全体音量"},
+    "seed": {"type": "int", "value": 349, "min": 0, "max": 9999, "label": "質感の種"}
+  },
+  "vars": {
+    "second": "duration * 0.475",
+    "onset": "$second + 0.01",
+    "step": "$second * 0.4"
+  },
+  "nodes": {
+    "alert": {
+      "type": "seq.notes",
+      "wave": "fm_bell",
+      "attack": 0.0015,
+      "decay": 0.053,
+      "sustain": 0.51,
+      "release": 0.033,
+      "poly": true,
+      "fmRatio": 2.01,
+      "fmIndex": 0.63,
+      "notes": [
+        {"at": 0, "freq": "$pitch", "dur": 0.091, "gain": 0},
+        {"at": "$step", "freq": "semi($pitch, -6)", "dur": 0.073, "gain": -2},
+        {"at": "$second", "freq": "$pitch", "dur": 0.091, "gain": -0.6},
+        {"at": "$second + $step", "freq": "semi($pitch, -6)", "dur": 0.084, "gain": -2.1}
+      ]
+    },
+    "anchor": {
+      "type": "seq.notes",
+      "wave": "triangle",
+      "attack": 0.002,
+      "decay": 0.135,
+      "sustain": 0.16,
+      "release": 0.066,
+      "poly": true,
+      "notes": [
+        {"at": 0, "freq": "semi($pitch, -12)", "dur": 0.163, "gain": -1},
+        {"at": "$second", "freq": "semi($pitch, -12)", "dur": 0.168, "gain": -1.5}
+      ]
+    },
+    "repeat": {
+      "type": "osc.fm",
+      "freq": {"from": "$pitch * 2", "to": "$pitch * 1.85", "start": 0, "end": 0.1, "ease": "outQuad", "curve": "exp"},
+      "ratio": 1.065,
+      "index": 0.37,
+      "modDecay": 0.031,
+      "feedback": 0.035
+    },
+    "buzz": {"type": "env.decay", "in": "repeat", "attack": 0.002, "decay": 0.163, "curve": 1.86},
+    "device": {
+      "type": "phys.modal",
+      "material": "metal",
+      "freq": "$pitch * 1.97",
+      "decay": 0.142,
+      "modes": 9,
+      "brightness": 0.46,
+      "tonality": 0.43,
+      "inharmonic": 0.09,
+      "dampingSlope": 1.28,
+      "strike": 0.00064,
+      "spread": 0.21,
+      "seed": "$seed + 4"
+    },
+    "mix": {
+      "type": "mix.layers",
+      "in1": "alert",
+      "gain1": -2.2,
+      "in2": "anchor",
+      "gain2": "$carrier",
+      "in3": "buzz",
+      "gain3": -12,
+      "offset3": "$onset",
+      "in4": "device",
+      "gain4": -10,
+      "masterGain": "$trim",
+      "offset4": 0.00041
+    },
+    "shape": {"type": "filter.biquad", "in": "mix", "mode": "lowpass", "freq": 3430, "q": 0.69, "slope": "24", "makeupGain": 0},
+    "limit": {"type": "dyn.limiter", "in": "shape", "ceiling": -4, "truePeak": true, "dcBlock": true, "release": 0.045, "fadeOut": 0.063},
+    "out": {"type": "output.wav", "in": "limit", "bitDepth": "16"}
+  }
+}

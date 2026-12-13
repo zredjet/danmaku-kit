@@ -1,0 +1,4 @@
+id: bullet.sun
+version: 1
+asset: bullet.sun
+collision: { radius: 4.5 }

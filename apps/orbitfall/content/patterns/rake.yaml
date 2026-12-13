@@ -1,0 +1,8 @@
+id: pattern.rake
+version: 1
+steps:
+  # 縦列の隙間へ誘導する斜めの火線。
+  - wait: 38
+  - fire: { bullet: bullet.rose, angleDeg: 90, fan: { count: 4, spreadDeg: 48 }, speed: 2.7 }
+  - wait: 28
+  - fire: { bullet: bullet.ion, angleDeg: 90, speed: 3.25, stream: { count: 3, speedStep: 0.65 } }

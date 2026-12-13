@@ -1,0 +1,6 @@
+id: enemy.dart
+version: 1
+asset: enemy.dart
+collision: { radius: 10 }
+hp: 10
+score: 140

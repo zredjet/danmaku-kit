@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "description": "ORBITFALL / 装甲への着弾。白い十字が瞬いて消え、短いシアンの破片だけが先へ飛ぶ。",
+  "canvas": {"size":[64,64],"frames":8,"fps":60,"loop":false,"anchor":[0.5,0.5]},
+  "params": {
+    "color": {"type":"color","value":"#42edff","label":"発光色"},
+    "size": {"type":"number","value":0.4,"min":0.32,"max":0.43,"label":"広がり"}
+  },
+  "nodes": {
+    "flare": {"type":"shape.star","points":4,"outerRadius":{"keys":[[0,"$size * 0.4"],[0.15,"$size"],[0.65,0.035]]},"innerRadius":"outerRadius * 0.23","rotation":-10,"sharpness":0.45,"softness":0.026},
+    "flash": {"type":"color.opacity","in":"flare","opacity":{"from":1,"to":0,"start":0.22,"end":0.67}},
+    "pulse": {"type":"shape.ring","radius":{"from":"$size * 0.24","to":"$size * 0.72","ease":"outCubic"},"width":"$size * (0.16 - 0.115 * t)","softness":"width * 0.45"},
+    "halo": {"type":"color.opacity","in":"pulse","opacity":{"from":0.66,"to":0,"start":0.12,"end":0.63}},
+    "shard": {"type":"shape.line","start":{"from":[0.5,0.5],"to":["0.5 + $size * 0.92",0.5],"ease":"outQuad"},"end":{"from":["0.5 + $size * 0.48",0.5],"to":["0.5 + $size * 1.03",0.5],"ease":"outCubic"},"width":"$size * (0.112 - 0.052 * t)","taperSide":"start","taper":0.95},
+    "fragments": {"type":"transform.radial","in":"shard","count":10,"rotate":18,"angleJitter":0.91,"scaleJitter":0.36,"mode":"max","seed":37},
+    "scattered": {"type":"color.opacity","in":"fragments","opacity":{"from":1,"to":0,"start":0.4}},
+    "strike": {"type":"composite.layers","mode":"max","in1":"halo","in2":"scattered","in3":"flash"},
+    "plasma": {"type":"color.ramp","in":"strike","stops":[[0,"#00000000"],[0.18,"alpha(hue($color, 40),0.64)"],[0.55,"$color"],[0.93,"lighten($color,0.86)"]]},
+    "finish": {"type":"filter.glow","in":"plasma","radiusPx":"$size * 8","strength":1.6,"color":"hue($color,20)","mode":"behind"},
+    "out": {"type":"output.spritesheet","in":"finish","columns":4}
+  }
+}

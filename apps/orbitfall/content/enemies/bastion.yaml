@@ -1,0 +1,6 @@
+id: enemy.bastion
+version: 1
+asset: enemy.bastion
+collision: { radius: 20 }
+hp: 75
+score: 900

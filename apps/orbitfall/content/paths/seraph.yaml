@@ -1,0 +1,25 @@
+id: path.seraph
+version: 1
+# 翼を振り、左右を切り返すように低空まで降りてから上昇する。
+segments:
+  - type: velocity
+    duration: 80
+    velocity: { x: 0, y: 2 }
+  - type: velocity
+    duration: 300
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: -98, periodTicks: 300 }
+  - type: velocity
+    duration: 72
+    velocity: { x: 1, y: 1.25 }
+  - type: velocity
+    duration: 144
+    velocity: { x: -1, y: 0 }
+    offset: { type: sine, axis: y, amplitude: -48, periodTicks: 144 }
+  - type: velocity
+    duration: 72
+    velocity: { x: 1, y: -1.25 }
+  - type: velocity
+    duration: 3360
+    velocity: { x: 0, y: 0 }
+    offset: { type: sine, axis: x, amplitude: 94, periodTicks: 280 }

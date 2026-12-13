@@ -1,0 +1,8 @@
+id: path.skim_east
+version: 1
+# x=-28 から画面を横断し、最後の座標 x=464 で退場。
+segments:
+  - type: velocity
+    duration: 164
+    velocity: { x: 3, y: 0.375 }
+    offset: { type: sine, axis: y, amplitude: 18, periodTicks: 90 }

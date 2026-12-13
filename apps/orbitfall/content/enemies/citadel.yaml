@@ -1,0 +1,6 @@
+id: enemy.citadel
+version: 1
+asset: enemy.citadel
+collision: { radius: 44 }
+hp: 1120
+score: 20000
