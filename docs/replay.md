@@ -16,6 +16,15 @@
 
 記録は同じページのメモリに 1 件だけ残る。再生を中断しても上書きされない。次のプレイが終了すると置き換わり、ページの再読み込みや開発中の content の差し替えで消える。再生操作は production ビルドにも含まれる。
 
+## 複数面での記録
+
+ORBITFALL は直前に終了した 1 面を再生する。[Campaign](../apps/sample-title/src/runtime/lifecycle/campaign.ts) は面の順序、現在の面、確定済みの得点を持つ。
+クリア後に次の面を選んだときだけ得点を加え、再挑戦はその面の開始時点の値を使う。練習は 0 点から始まり、その面だけで終わる。
+
+[stageRecording](../apps/sample-title/src/runtime/lifecycle/replay.ts) には、終了した面の seed、保存結果と、tick 0 から最後までの入力を渡す。
+再生中の操作は記録に混ぜない。ボスの形態は通常の入力から再現できる。再生の途中で保存すると、ボスの履歴を含む feature state と再生位置が保存される。
+再生を中断すると元の結果に戻る。全編の連続再生は扱わない。
+
 ## Core に渡す記録
 
 `LoadedGame.createReplayPlayback()` は `ReplayPlayback` を受け取る。次の例は終了した `StageSession` の `serialize()` の成功値、開始時の seed、成功した各 tick の入力から記録を作る。

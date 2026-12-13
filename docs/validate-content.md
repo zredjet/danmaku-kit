@@ -55,7 +55,7 @@ contentVersion: my-title@content.1
 - 設定内の `defaultPlayerId` は `players/` で定義した自機の ID に合わせる。
 - 定義は `players/`、`stages/`、`enemies/`、`bullets/`、`player-shots/`、`patterns/`、`paths/` の各直下に、1 ファイル 1 定義の UTF-8 の `.yaml` で置く。
 - 機能に応じて `bombs/`、`affinities/`、`rank/`、`pickups/` に定義を追加する。グレイズは自機の `graze` 欄で設定する。
-- 必須の `assets/manifest.yaml` にはアセットのキーと読み込み先などを登録する。CLI はこの定義と参照を検証する。画像などの実ファイルを読み込めるかは、ゲームの起動時に確認する。
+- 必須の `assets/manifest.yaml` にはアセットのキーと読み込み先などを登録する。CLI は定義と参照、[連番 PNG の設定](content-authoring/examples/README.md#連番のエフェクト) を検証する。PNG の寸法はビルド時にも照合する。素材の読み込み、WAV の復号、代替先の選択はゲームの起動時に行う。
 
 ## CI で結果を読む
 

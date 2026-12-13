@@ -6,7 +6,8 @@
 最初の設計書は [docs/design.md](docs/design.md) にあります。実装順序は
 [docs/implementation-plan.md](docs/implementation-plan.md) で管理します。
 
-Phase 4 で、共通のランタイムを使う別タイトル **LUMEN TIDE** と、Core と CLI のローカル配布物を追加した。
+[Phase 5](docs/implementation-plan.md#phase-5-タスク分割実ゲームからの機能拡張) で、[ORBITFALL](apps/orbitfall/README.md) の開発で必要になった敵 HP と着弾位置の通知、アセット読み込み、PNG 連番・WAV、複数面の進行、ボス戦を実装した。
+共通ランタイムからタイトルを作る最小例は **LUMEN TIDE**。3 面を通して試す場合は `npm run dev:orbitfall` で起動する。
 独自タイトルの作り方は [タイトルの追加](docs/new-title.md)、外部プロジェクトでの利用は
 [Core API](docs/core-api.md) と [validate-content](docs/validate-content.md) を参照。
 

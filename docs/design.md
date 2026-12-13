@@ -368,6 +368,12 @@ Phase 2A-9 の sample app の実装:
 - `playing` 中の `pause`（P / Esc）と focus lost / visibility change で `paused` へ進み、`pause` で `playing` へ戻る。Core が `stageCleared` / `gameOver` の frame を返した render frame で同じ名前の state へ進み、`confirm` で `title` へ戻る（Phase 2A は `result` 画面を置かない）。
 - loading を終えて `title` へ進むとき、`stageStarting` へ進むとき、`paused` の出入り、`title` へ戻るときに入力ラッチと accumulator を捨てる。loading 中（stage scene が view pool を作っている間は shell を進めない）に押した UI action は title へ持ち越さず、開始前から押している key は一度離すまで効かない。
 
+### 複数面の進行（Phase 5）
+
+各面は独立した `startStage()` と tick 0 から始める。Runtime の `Campaign` は面の順序と現在位置、通し・練習の区別、確定得点を持つ。
+通しで現在の面が `stageCleared` になり次の面を選んだときに得点を持ち越す。再挑戦は面の開始時点に戻す。
+練習と再生では次の面へ進まない。再生用のセッションは元の結果と分ける。詳細は [リプレイ](replay.md) を参照。
+
 ## 7. 更新ループ
 
 Core は固定 tick で更新する。
@@ -493,47 +499,17 @@ timeline:
       position: { x: 192, y: -16 }
 ```
 
-次の例は Phase 2 以降の authoring schema 案であり、Phase 1A の validator ではまだ受け付けない。
+Phase 5 でボス戦を指定する場合は `boss` feature を有効にし、通常の `spawnEnemy` を使う。
+[ORBITFALL 第 1 面](../apps/orbitfall/content/stages/01_orbit.yaml) は次のようにステージの最上位にボスと警告時間を指定する。
 
 ```yaml
-id: stage.stage_01
-title: "First Contact"
-version: 1
-music: bgm.stage01
-background: bg.space_near
-durationTicks: 7200
-difficulty:
-  normal:
-    difficultyMultiplier: 1.0
-  hard:
-    difficultyMultiplier: 1.25
-timeline:
-  - at: 120
-    spawn:
-      enemy: enemy.scout
-      position: { x: 160, y: -32 }
-      path: path.down_sine
-  - at: 360
-    wave:
-      enemy: enemy.scout
-      count: 5
-      interval: 24
-      positions:
-        type: line
-        from: { x: 80, y: -32 }
-        to: { x: 240, y: -32 }
-  - at: 1800
-    boss:
-      enemy: enemy.boss_01
-      position: { x: 160, y: 80 }
-clearCondition:
-  type: bossDefeated
-  enemy: enemy.boss_01
-failCondition:
-  type: playerLivesZero
+boss: { enemy: enemy.warden, warningTicks: 120 }
 ```
 
-`clearCondition` は `timelineComplete`、`bossDefeated`、`surviveTicks`、`allEnemiesDefeated` を組み合わせられる。Boss stage の例では、ボス未撃破のまま `timelineComplete` だけで clear しないよう `bossDefeated` を単独条件にする。`all` を使う場合は、撃破時に stage timeline を completed 扱いにするなど、早期撃破後の空待ちを避ける rule を明記する。`failCondition` は `playerLivesZero`、`timeExpired`、`objectiveFailed`、`bossTimedOut` を扱う。Boss timeout は stage ごとに clear または fail のどちらかへ明示的に接続し、終端不能な stage を validation error にする。timeout による phase transition は MVP では扱わない。
+`boss.enemy` はその面の timeline にちょうど 1 回出現する敵を指す。`warningTicks` は 0 から登場 tick までの整数で、0 は警告なし。
+登場時に個体 ID を記録する。撃破しても他の敵、後続の出現予定、回収を待つ pickup がある間は面を続ける。
+移動で未撃破のまま退場した場合は `bossEscaped` と `gameOver`。撃破と残機 0 が重なった場合も `gameOver` を優先する。
+ボス定義のない面は通常の終了条件を使う。任意のクリア条件やタイムアウト指定は将来の検討対象とする。
 
 ### 9.2 Player 定義例
 
@@ -649,37 +625,16 @@ behavior:
 
 上の例は authoring schema 案である。Phase 2A の Core と validate-content が受け付ける enemy は `id`、`version`、`asset`、`collision.radius`、`hp`、`score` だけで、移動と弾幕は enemy に持たせず、stage timeline の `spawnEnemy` が spawn ごとに `path`（`content/paths/`）と `pattern`（`content/patterns/`）を組み合わせる。同じ enemy を wave ごとに別の動きと弾幕で出せる形で、enemy が既定の movement / behavior を持つ形は Phase 2B では足さず、boss の phase と合わせて Phase 3 以降で検討する（`docs/implementation-plan.md` の Later）。
 
-Boss は Enemy の拡張として扱う。`boss: true`、phase、HP bar、時間制限、無敵区間を `EnemyDefinition` に追加できる。
+#### ボスの形態（Phase 5）
 
-```yaml
-id: enemy.boss_01
-version: 1
-asset: enemy.boss_01
-boss: true
-hp: 3000
-phases:
-  - id: phase_1
-    hpTo: 2000
-    pattern: pattern.boss_spread_1
-  - id: phase_2
-    hpTo: 0
-    pattern: pattern.boss_radial_2
-timeoutTicks: 3600
-timeoutResult: fail
-showHpBar: true
-```
+敵定義の HP、当たり判定、得点を使い、ステージの `boss.phases` を指定した場合だけ HP で発射パターンを切り替える。
+[記述例](core-api.md#ボス戦) のように 1〜64 個の形態を並べる。各形態に一意な `id`、初期 HP 未満から狭義単調減少して最後に 0 となる `hpTo`、`steps` を持つ `pattern` を指定する。最初の形態の弾幕は出現時の指定と一致させる。
 
-Boss phase の同 tick 競合は以下の順で解決する。
+1. その tick の発射、移動、ボムと衝突の処理を行う。
+2. 撃破された場合は `bossDefeated` を出し、形態移行は行わない。
+3. 生存していれば、残り HP が `hpTo` より大きい最初の形態を選ぶ。複数の境界を越えても `bossPhaseChanged` は 1 回。新しい弾幕は次の tick に先頭から実行し、旧形態の弾は残す。
 
-1. damage application
-2. death check
-3. phase threshold check
-4. timeout check
-5. `bossDefeated` / `bossPhaseChanged` / `bossTimedOut` event generation
-
-HP が 0 以下になった場合、同 tick の phase change は発生させず `bossDefeated` を優先する。timeout と撃破が同 tick の場合も撃破を優先する。
-
-Boss phase validation では、phase id の一意性、`hpTo` の単調減少、`0 <= hpTo < boss.hp` の範囲、最後の phase が `hpTo: 0` へ到達すること、初期 HP から一意に初期 phase を選べることを検証する。`timeoutTicks` を持つ Boss は `timeoutResult: clear | fail`、または stage 側の `failCondition` / `clearCondition` で timeout の扱いを明示する。
+警告と登場は `spawn`、形態と撃破・退場の判定は `scoring` の feature system が行う。HP 表示と演出はホストが担当する。
 
 ### 9.6 Pattern 定義例
 
@@ -1188,12 +1143,14 @@ Event payload は各 system step で発生した時点の事実を表し、`Game
 | `bombUsed` | ボムの消費後の残数と演出 |
 | `bulletsCleared` / `bulletsAbsorbed` | 弾消し、属性吸収ごとの敵弾 id 一覧 |
 | `affinitySwitched` / `rankChanged` | 変更後の属性、ランク |
-| `bossPhaseChanged` | UI、BGM、背景演出 |
+| `bossWarning` / `bossAppeared` | 登場予定の tick と敵定義 ID、登場時の個体 ID と初期形態 |
+| `bossPhaseChanged` | 形態移行後の ID を通知 |
+| `bossDefeated` / `bossEscaped` | 撃破と未撃破での退場を区別 |
 | `scoreChanged` | HUD 更新（reason は `enemyDefeated` か `pickupCollected`） |
 | `pickupsSpawnedBatch` | pickup feature: 撃破した enemy が落とした pickup を batch で通知 |
 | `pickupCollected` | pickup feature: 自機が pickup を回収した（続けて同じ pickup の `scoreChanged`） |
 | `stageCleared` | リザルト遷移 |
-| `gameOver` | 残機切れ、リザルト遷移 |
+| `gameOver` | 残機切れまたはボス退場、リザルト遷移 |
 
 Event は描画命令ではなく、ゲーム内で起きた事実として表現する。
 Sprite の生成や破棄、Particle、Tween、Camera 演出への変換は Runtime adapter の責務とする。
@@ -1242,12 +1199,16 @@ Content からは `asset: enemy.scout` のように key だけを参照する。
 
 Core は `AssetManifest` の path、decode、fallback を知らない。Core に渡す registry には asset key catalog だけを含め、実 path を持つ manifest は Runtime/app 側が保持する。Runtime adapter は manifest path を `assetBaseUrl` または Vite の `import.meta.env.BASE_URL` と合成して読み込む。manifest の path は origin-root 絶対パスではなく、base-relative path とする。
 
-sample app の production build は `file:` でも動くように、ゲーム本体と検証済みの manifest が参照する sprite を `dist/game.js` にまとめる。
-`apps/sample-title/index.html` と `dist/index.html` を直接開くと、同じ classic script が起動する。
-`file:` のときだけ manifest の相対 path から埋め込んだ画像の data URL を引き、SVG の判定と描画倍率には元の path を使う。
-HTTP 配信時は従来どおり base URL から画像を読む。Vite の開発サーバーは `src/main.ts` を使い、既存の `dist` に依存しない。
+production build では `file:` から直接開けるように、スクリプト、静止画、連番 PNG、WAV を `dist/game.js` にまとめる。
+Phaser はファイル起動時に埋め込み、HTTP では base URL から読み込む。ORBITFALL の本番ビルドは埋め込みを優先する。
+開発サーバーは `src/main.ts` と `public/` を使う。
 
-Manifest entry は `type`、`path`、`required`、`usage` を必須とし、`fallback`、`license`、`author`、`source` を任意 field として予約する。`usage` は `gameplay`、`ui`、`decorative`、`audio` のいずれかとする。`fallback` は同じ asset type の既存 key、または `runtime.` prefix の Runtime built-in asset だけを参照できる。fallback chain の cycle は validation error にする。`runtime.audio.silence` は manifest file を持たない built-in silent audio とし、Runtime adapter が提供する。
+Manifest entry は `type`、`path`、`required`、`usage` を必須とし、`sheet`、`fallback`、`license`、`author`、`source` を任意とする。
+`usage` は `gameplay`、`ui`、`decorative`、`audio` のいずれか。`runtime.audio.silence` はファイルを持たない無音の代替先。
+
+`effect` の PNG に [連番シートの定義](content-authoring/examples/README.md#連番のエフェクト) を指定できる。ビルド時に PNG ヘッダーを照合し、実行時にも復号した幅・高さを照合する。
+代替時は代替先の `sheet` と画像を組で使う。表示用経過時間を 60 Hz に換算し `floor(経過 tick × fps / 60)` 番目を行優先で切り出す。
+単発の演出は 1 周で終了し、噴射は `loop` の設定に従う。終了後も爆発が終わるまで表示時間だけ進める。
 
 validate-content は Phase 2A-8 から manifest entry を検証する（`tools/validate-content/src/asset-manifest.ts`）。manifest の root は `version: 1` と `assets` だけを持ち、`type` は `sprite`、`atlas`、`tilemap`、`audio`、`particle`、`effect`、`required` は boolean とする。`usage: audio` は `type: audio` の entry にだけ使う。`path` は scheme、先頭の `/`、`\`、空・`.`・`..` の segment を持たない base-relative path に限る。URL parser が `%2e` を `.` と同じ dot segment として扱うため `%2e%2e` のような percent-encoding した dot segment も拒否し、server が区切りとして decode し得る `%2f` / `%5c` も拒否する。`fallback` は `required: false` の entry だけが持て、同じ type の manifest key か `runtime.` の built-in asset を参照し、fallback chain の cycle は `assetManifest.fallbackCycle` にする。`runtime.` で始まる key は built-in 用に予約し、manifest には書けない。`loadValidatedGameDefinition()` は検証済みの `AssetManifest`（path を含む）を `GameDefinition` と別に返し、Core へは従来どおり key の一覧だけを渡す。
 
@@ -1261,24 +1222,18 @@ Asset load failure は lifecycle の `loading` で処理する。missing、decod
 | `particle` / `effect` | render-only effect を省略できる |
 | `sprite` / `atlas` / `tilemap` | `usage: gameplay` なら load error、`ui` / `decorative` なら省略可 |
 
-Phase 2A-8 の sample app は sprite だけを画像として読み込む。audio は Phase 2A の対象外なので `required` にかかわらず読まずに `assetLoadSkipped` とし、atlas / tilemap / particle / effect は未対応として読み込み失敗と同じ規則に回す。fallback の使用は log と debug HUD に出す。gameplay entity の definition が参照する asset が省略された場合も、view を欠かせないため load error にする。
+Phaser と Canvas 2D は読み込み計画と結果判定を共有する。静止画、連番 PNG、WAV に対応する。atlas / tilemap / particle / シートなしの effect は未対応として失敗規則に従う。
+復号に失敗したキー、理由、代替または省略をログに出す。ゲーム内の表示に必要な定義の参照先が解決できない場合も開始を止める。
 
 ## 18. Audio adapter
 
-Audio は Runtime adapter の責務とし、Simulation は `bgmRequested`、`seRequested`、`stageCleared` などの simulation event を出すだけにする。
+WAV は loading 中に `OfflineAudioContext` で復号し、`AudioContext` の出力はユーザー操作時に開く。
+効果音をゲームイベントや画面操作から選び、Runtime の `WebAudioBank` がキーごとの音量と最短再生間隔を適用する。[キー一覧](new-title.md#連番画像と効果音) を参照。
+保留された SE は各音の期限内だけ鳴らす。ミュート、ポーズ、ステージ切り替えで再生中と保留中の音を止め、再開後に古い音を持ち越さない。
 
-MVP の音量カテゴリ:
-
-- master
-- bgm
-- se
-- ui
-
-pause 時は BGM を pause または duck し、SE は新規再生を止める。visibility change では state 別に扱う。`playing` / `replayPlayback` は `paused` へ遷移し、BGM pause/duck と SE 停止を適用する。`stageStarting` は lifecycle を維持したまま開始演出 timer と BGM start を停止する。`title` / `result` は menu BGM を duck または継続できるが、新規 SE は止める。Audio file の missing/decode は `loading` で検出する。
-
-ブラウザ autoplay 制限、`AudioContext.resume()` 失敗、`HTMLAudioElement.play()` promise rejection、suspended state は loading 後にも起きるため、Runtime は `RuntimeEvent.audioPlaybackFailed` と audio status を持つ。失敗時は user gesture 待ち UI、再試行、無音 degrade を選べるようにし、Simulation の成功/失敗判定には影響させない。
-
-Phase 2A の sample app は audio を読まず（asset loading は audio を `assetLoadSkipped` にする）、audio status を `muted` に固定する（`src/runtime/audio/audio-status.ts`）。status は debug HUD に出し、Phase 2A-10 の `BrowserDebugStateDump.audioStatus` にも使う。audio adapter は Phase 2A の外（Later）とする。
+出力を許可されない場合もプレイを継続する。再開拒否や出力エラーは `audioPlaybackFailed` に記録し、次の利用者操作で再試行する。
+素材なし・消音時は `muted`、再開待ち・一時停止中は `suspended`、再生可能なら `running`、再生失敗時は `error` を報告する。
+これらは Runtime 専用であり、Core のイベント、入力記録、状態ハッシュに影響しない。BGM とグラフの直接再生は対象外。
 
 ## 19. Debug / authoring workflow
 
@@ -1532,7 +1487,8 @@ type EnabledFeature =
   | "affinity"
   | "rank"
   | "pickup"
-  | "advancedScoring";
+  | "advancedScoring"
+  | "boss";
 
 type ContentRegistry = {
   version: string;
@@ -1781,7 +1737,7 @@ Runtime は `tick()` の戻り値に含まれる `GameFrame.events` を読んで
 
 `SerializedRuntimeEntityState` は現行 runtime が正本を持つ state だけを含める。Phase 2A-2 で PathRunner の segment index、segment start `p0`、segment 内経過 tick `t` を enemy の `pathRunnerState` として追加し、`stateHashVersion` を 2 に上げた（sine offset の phase などは、その state を持つ slice で同じく追加する）。現在座標、`pathId`、`patternId` だけから path movement を逆算して restore することは禁止する。restore は `pathRunnerState` の shape と segment 数に収まる範囲を検証したうえで、処理済み timeline の spawn 位置から spawn tick 〜 `expectedTick` の tick 数だけ path を進めた runner と位置を求め、restore した `pathRunnerState` と `position` が完全一致する spawn を選ぶ。一致する spawn がない enemy と、path を終えて cleanup 境界の外にいるはずの enemy は `state.invalidShape` として拒否する。
 
-`SerializedPatternRunnerState.runnerId` は `patternRunner.${string}` の namespace 付き ID とし、`patternRunner.` のような空 suffix は restore で拒否する。同一 snapshot 内で一意にし、`patternRunnerStates` は `runnerId` の UTF-8 byte lexicographic order 昇順、`enabledFeatureStates` は top-level `enabledFeatures` と同じ canonical feature order で出力する。`runnerId` の比較に `localeCompare` や JavaScript の UTF-16 code unit order を使わない。canonical feature order は `["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring"]` の順に固定し、実装はこの順序を `KNOWN_ENABLED_FEATURES` の正本として扱う。ただし root package の value export は `createDanmakuCore` に限定し、feature order は schema / type contract と test で固定する。restore は型、shape、top-level `enabledFeatures` と `enabledFeatureStates` の重複や canonical order 違反を `state.invalidShape`、loaded content との top-level feature 差分や unknown feature、feature state の extra / missing / wrong feature と `stateVersion` の不一致を `state.featureMismatch` として分類する。Phase 2B-4 で、有効な feature は必ず 1 つの state を持つことにした（実行時の状態を持たない feature は `null` の payload）。
+`SerializedPatternRunnerState.runnerId` は `patternRunner.${string}` の namespace 付き ID とし、`patternRunner.` のような空 suffix は restore で拒否する。同一 snapshot 内で一意にし、`patternRunnerStates` は `runnerId` の UTF-8 byte lexicographic order 昇順、`enabledFeatureStates` は top-level `enabledFeatures` と同じ canonical feature order で出力する。`runnerId` の比較に `localeCompare` や JavaScript の UTF-16 code unit order を使わない。canonical feature order は `["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring", "boss"]` の順に固定し、実装はこの順序を `KNOWN_ENABLED_FEATURES` の正本として扱う。ただし root package の value export は `createDanmakuCore` に限定し、feature order は schema / type contract と test で固定する。restore は型、shape、top-level `enabledFeatures` と `enabledFeatureStates` の重複や canonical order 違反を `state.invalidShape`、loaded content との top-level feature 差分や unknown feature、feature state の extra / missing / wrong feature と `stateVersion` の不一致を `state.featureMismatch` として分類する。Phase 2B-4 で、有効な feature は必ず 1 つの state を持つことにした（実行時の状態を持たない feature は `null` の payload）。
 
 `SerializedPatternRunnerState.payload` と `SerializedEnabledFeatureState.payload` は public な `SerializedJsonValue` だけを許可し、state hash では canonical encoding の対象にする。`number` は finite number のみ有効とし、`NaN` / `Infinity` は restore validation で `state.invalidShape` にする。hash では `-0` を `+0` に正規化し、finite number を IEEE-754 binary64 little-endian bytes として encode する。string は lone surrogate を含む場合に `state.invalidShape` として拒否し、payload の object key は UTF-8 byte sequence の lexicographic order で正規化する。module ごとの `stateVersion` は正の safe integer とし、未対応 version は module ごとの互換性 error で拒否する。Phase 1B-3 は型境界だけを固定し、basic core が実際に `patternRunnerStates: []` と `enabledFeatureStates: []` を出力する処理は Phase 1B-4 の serialize 実装で追加する。restore 時の top-level `enabledFeatures` と feature state の整合検証は Phase 1B-5 で扱う。
 
@@ -1793,7 +1749,7 @@ Phase 2A-6 で stage の終了状態 `stageStatus` を committed state、`Serial
 
 Core API は transactional とする。現在実装済みの `load()`、`startStage()`、`restore()` は成功時だけ新しい handle を返し、失敗時に既存の `LoadedGame` / `StageSession` を部分更新しない。Phase 1B-5A の `restore()` は top-level metadata と互換性 error boundary を固定し、Phase 1B-5B は compatible snapshot の deterministic payload を validate / convert / re-serialize して accepted committed state の前段まで確認した。Phase 1B-5D では compatible snapshot から `StageSession` を返し、restore 直後の serialize と後続 tick が元 session と一致することを固定した。Phase 3-7 で追加した `createReplayPlayback()` / `restoreReplayPlayback()` も同じ方針に従う。Core version は `DanmakuCore.coreVersion` が持ち、content が申告する値ではない。`StageSession.tick()` は session 内の `expectedTick` を持ち、`input.tick !== expectedTick`、重複 tick、欠番 tick を caller precondition error として返すが、session を fatal にしない。Runtime は dropped tick を replay 入力として補完せず、実際に Simulation へ渡した `InputFrame` だけを保存する。
 
-`ContentRegistry` は外部データの参照関係を検証する境界でもある。`content.version` は単なる title 内の連番ではなく、title / content pack をまたいで一意な immutable release identity とし、異なる content payload に同じ値を再利用しない。Stage の `music`、`background`、timeline 内の `enemy` と `path`、`clearCondition.bossDefeated.enemy`、Enemy の `asset`、`behavior.pattern`、Boss phase の `phases[].pattern`、Pattern の `fireOnSpawn.bullet`、Bullet/Player/PlayerShot の `asset` はすべて registry 経由で解決し、未定義 ID を schema test で検出する。Feature registry が登録された場合だけ、Pickup、Bomb、Affinity、Rank、advanced scoring の参照を追加検証する。
+`ContentRegistry` は外部データの参照関係を検証する境界でもある。`content.version` は単なる title 内の連番ではなく、title / content pack をまたいで一意な immutable release identity とし、異なる content payload に同じ値を再利用しない。Stage の `music`、`background`、timeline 内の `enemy` と `path`、`boss.enemy`、Enemy の `asset`、`behavior.pattern`、Boss phase の `boss.phases[].pattern`、Pattern の `fireOnSpawn.bullet`、Bullet/Player/PlayerShot の `asset` はすべて registry 経由で解決し、未定義 ID を schema test で検出する。Feature registry が登録された場合だけ、Pickup、Bomb、Affinity、Rank、advanced scoring の参照を追加検証する。
 
 `load()` は registry index を生成する時点で、namespace ごとの `id` 一意性を検証する。同一 namespace 内で重複 ID があれば失敗する。別 namespace 間で同じ suffix を使うことはできるが、完全な ID は `enemy.scout`、`bullet.red_small` のように namespace prefix を含める。参照解決は配列順に依存させず、検証済み index だけを使う。
 
@@ -1829,6 +1785,11 @@ Feature id、module path、YAML namespace の対応:
 | `affinity` | `features/affinity` | `affinity.` |
 | `rank` | `features/rank` | `rank.` |
 | `advancedScoring` | `features/advanced-scoring` | `scoring.` |
+| `boss` | `features/boss` | `stage.boss` field |
+
+`boss` の `stateVersion` は 1。対象がいない面は `null`、対象がいる面は `status`、`entityId`、`endTick`、形態変更の履歴 `changes`（tick と形態の添字）を保存し、ハッシュにも含める。
+復元時は履歴を検査して各形態の発射区間を復元し、旧形態の残弾、新形態の発射カーソル、採番順、現在 HP と形態、撃破・退場と終了条件の整合性を確認する。
+basic のバイト列と状態ハッシュの版は維持する。機能を有効にするタイトルは content の版を更新する。
 
 `load()` は通常の `schemaVersion`、`enabledFeatures`、`defaultPlayerId`、`content` に加えて、属性とランクが有効な場合にそれぞれ `defaultAffinityRulesId`、`defaultRankRuleId` を検証する。既定の自機、装備するボムと選択したルール、参照する asset は registry から解決する。`startStage()` は指定したステージ、自機、難易度の妥当性を検証する。
 
@@ -2161,7 +2122,9 @@ type HeadlessDebugStateDump = Readonly<{
     | "pickupsSpawnedBatch"
     | "pickupCollected",
     number
-  >> | null;
+  > & Partial<Record<
+    "bossWarning" | "bossAppeared" | "bossPhaseChanged" | "bossDefeated" | "bossEscaped", number
+  >>> | null;
 }>;
 ```
 
@@ -2200,7 +2163,7 @@ Phase 2A-10 の sample app の実装（`src/runtime/debug/browser-debug-state.ts
 
 - `tick` は headless dump と同じく現在の stage が次に受け付ける入力 tick（実行済みの tick 数）とし、stage の外と開始演出中でまだ tick を実行していなければ 0 にする。`seed` は現在の stage の seed、stage の外では `null`。`entityCounts` と `playerPosition` は直近の `GameFrame.state` から作る（`pickup` は `state.features.pickups` の数）。
 - `viewport` は `computeViewportLayout()` の配置、`overlayTransform` は DOM overlay の実際の `getBoundingClientRect()` の位置と内部解像度からの倍率で、canvas と overlay が同じ transform root にあれば両者は一致する。
-- `inputQueueDepth` はまだ tick や render frame に渡していないラッチ済みの押下・解放 edge の数、`assetStatus` は loading の asset の状態（stage を始められない失敗なら `error`）、`audioStatus` は Phase 2A では `muted`。
+- `inputQueueDepth` はまだ tick や render frame に渡していないラッチ済みの押下・解放 edge の数、`assetStatus` は loading の asset の状態（stage を始められない失敗なら `error`）、`audioStatus` は 18 節の出力状態。ボスイベントの件数は発生した tick だけ記録する。
 - `debugOverlay` は debug overlay を表示しているかで、Phase 2A-12 の browser smoke test が切り替えを確かめるために加えた。
 
 ### 21.6 初期マイルストーン受け入れテスト
@@ -2337,6 +2300,10 @@ Phase 2B（Authoring / content expansion）は完了した。上の 9 項目を 
 [タイトル追加ガイド](new-title.md) にファイル構成と手順をまとめた。Core と CLI は workspace の source TS export を維持し、
 ローカル配布時に同じ公開入口と bin から JS と型定義を生成する。`npm run test:packages` は 2 つの npm パッケージを
 一時プロジェクトにインストールし、外部利用時の型と実行結果を確認する。レジストリ公開は行わない。
+
+### Phase 5　ORBITFALL からの機能拡張
+
+[実装計画](implementation-plan.md) の 6 項目を実装した。Core が現在 HP、消滅時の位置、ボスの形態と勝敗を扱い、Runtime が素材の読み込み、連番エフェクトと効果音の再生、複数面の進行と単面の記録を扱う。
 
 ## 23. 初期マイルストーン
 

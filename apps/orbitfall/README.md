@@ -52,12 +52,17 @@ npm run build:orbitfall
 
 | 責務 | 担当 |
 | --- | --- |
-| 敵の移動・発射、当たり判定、得点、ボム、グレイズ、クリア判定、入力の再生 | `@danmaku-kit/core` と `bomb`、`graze` の各 feature。難度は 1 種類で、定義上の ID は `normal`。難しさは配置と弾幕で作っている |
+| 敵の移動・発射、当たり判定、得点、ボム、グレイズ、クリア判定、入力の再生 | `@danmaku-kit/core` と `bomb`、`graze`、`boss` の各 feature。難度は 1 種類で、定義上の ID は `normal`。難しさは配置と弾幕で作っている |
 | YAML と manifest の検証、Vite の virtual module、ファイルからの起動、キー入力のラッチ | 既存サンプルと共通。本番ビルドで埋め込める素材に effect の PNG、audio の WAV を追加 |
-| ボス警告・HP、面の順序、得点の持ち越し、練習、リトライ | [Flight](src/runtime/flight.ts) と [ゲーム進行](src/main.ts)。1 面につき 1 つの Core session を使う。ボスの HP は登場時とダメージがあり得る tick に公開の `serialize()` から取得 |
-| 背景・機体・弾・噴射・爆発、音声 | [Canvas 2D 描画](src/view/field.ts)、[イベントと演出の対応](src/runtime/effects.ts)、[Web Audio](src/audio.ts)。グラフを事前に等間隔の PNG シートと WAV に書き出して使う |
+| ボス警告・HP | [各面の定義](content/stages/) の `boss` で敵と警告時間を指定する。登場の 120 tick 前に警報を鳴らし、登場後はフレームの `features.boss.entityId` が指す敵の `hp` を表示する |
+| 面の進行・練習・リトライ | [Flight](src/runtime/flight.ts) が共通の [Campaign](../sample-title/src/runtime/lifecycle/campaign.ts) と [単面記録](../sample-title/src/runtime/lifecycle/replay.ts) を使う。1 面につき 1 つの Core session で遊ぶ |
+| 背景・機体・弾・噴射・爆発、音声 | [Canvas 2D 描画](src/view/field.ts)、[イベントと演出の対応](src/runtime/effects.ts)、[Web Audio](../sample-title/src/ui/web-audio.ts)。グラフを事前に等間隔の PNG シートと WAV に書き出して使う |
 
-Core にボスやキャンペーンの専用スキーマはない。今回は Core の変更なしで構成した。既存の Phaser サンプルでは静止画の読み込みと表示が利用できる。manifest で effect や audio を宣言しただけでは再生されない。ORBITFALL の専用画面でコマの切り出しと発音を行い、[sheets.ts](src/runtime/sheets.ts) に各シートの寸法・再生間隔を置いた。fxgraph と segraph のグラフをブラウザで直接解釈する機能は含まない。
+Phase 5 から [manifest](content/assets/manifest.yaml) の `effect.sheet` に各シートの寸法、再生速度、基準点を置く。
+素材の代替・省略、コマの計算と効果音再生は Phaser サンプルと共通。編集用グラフはビルド前に書き出しておく。
+
+`orbitfall@content.2` では各ボスを明示し、撃破と退場を区別する。弾幕は従来どおり時間で変化する。
+HP で形態を切り替える設定は [Core API](../../docs/core-api.md#ボス戦) を参照。旧版の記録は content の版と有効な機能が異なるため再生できない。
 
 ## 動作確認
 

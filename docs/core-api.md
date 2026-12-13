@@ -159,8 +159,29 @@ const grazeGame = read(withGraze.load({
 | `affinity` | `affinityFeature` | `features.affinities`、`defaultAffinityRulesId`、自機の初期属性と切替順、入力 `switchAffinity` |
 | `rank` | `rankFeature` | `features.rankRules`、`defaultRankRuleId` |
 | `pickup` | `pickupFeature` | `features.pickups`、敵の `drops` |
+| `boss` | `bossFeature` | ステージの `boss.enemy`、`warningTicks`、任意の `phases` |
 
 表の `features.*` は `content.features` 配下のコレクションを指す。`advancedScoring` は予約名で、現在は使えない。機能は同じ Core パッケージから読み込む。内部ファイルの直接 import と独自モジュールの登録は公開 API の対象外。
+
+### ボス戦
+
+`@danmaku-kit/core/features/boss` から `bossFeature` を読み込み、`features` に登録して `enabledFeatures` に `"boss"` を加える。
+[ORBITFALL の 1 面](../apps/orbitfall/content/stages/01_orbit.yaml) では最後の敵をボスに指定している。
+次は HP が 600 より大きい敵に 2 つの形態を設定する例。既存のステージ定義の最上位に追記する。
+
+```yaml
+boss:
+  enemy: enemy.warden
+  warningTicks: 120
+  phases:
+    - { id: shield, hpTo: 600, pattern: pattern.warden }
+    - { id: core, hpTo: 0, pattern: pattern.seraph }
+```
+
+- 対象の敵は timeline に一度だけ出す。`warningTicks` は出現 tick 以下で、0 の場合は警告を出さない。
+- `phases` を省略すれば、登場時の弾幕をそのまま使う。指定時は全形態で `steps` を使い、最初の弾幕を出現時のものに合わせる。上の例では残り HP が 600 以下になった次の tick から `pattern.seraph` が動く。発射済みの弾は残る。
+- `frame.state.features?.boss` で `enemyId`、`spawnTick`、`entityId`、`phaseId`、`status` を読める。登場前の個体 ID と形態 ID、形態なしの形態 ID は `null`。HP は個体 ID が一致する敵から読む。
+- `bossWarning`、`bossAppeared`、`bossPhaseChanged`、`bossDefeated`、`bossEscaped` を通知する。撃破後は通常の終了条件を待ち、未撃破の退場や残機 0 はゲームオーバーになる。
 
 ## エラーを扱う
 

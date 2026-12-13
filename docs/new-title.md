@@ -53,9 +53,29 @@ npm exec -- vite --config apps/my-title/vite.config.ts
 ルートの `npm run build` に含める場合は `package.json` にビルドコマンドを追加し、設定の型検査には
 `apps/sample-title/tsconfig.node.json` の `include` に設定ファイルを足す。
 
+## 連番画像と効果音
+
+fxgraph の等間隔 PNG シート、segraph の WAV は `public/assets/` に置く。
+[ORBITFALL の manifest](../apps/orbitfall/content/assets/manifest.yaml) と [コマの指定方法](content-authoring/examples/README.md#連番のエフェクト) を参照。
+Phaser の共通ランタイムは次のキーを使う。使わない演出と音は登録しなくてよい。
+
+| 場面 | エフェクト | 効果音 |
+| --- | --- | --- |
+| 出撃・発射 | 自機に追従する `fx.jet` | `se.launch`、`se.shot` |
+| 自弾命中・敵撃破 | `fx.hit`、`fx.burst` | `se.hit`、`se.burst` |
+| 自機被弾・ボム | `fx.burst`、ボム定義の `asset` | `se.damage`、`se.bomb` |
+| ボス警告・撃破 | 撃破時に `fx.boss` | `se.warning`、`se.boss` |
+| 面クリア | — | `se.clear` |
+
+音声は `type: audio` と `usage: audio` を指定し、操作後に再生する。M キーで消音できる。
+メニューの `se.select` は ORBITFALL で使う。効果音の音量と連射間隔は [SoundBank](../apps/sample-title/src/ui/sound-bank.ts) にある。
+読み込めない素材は `required: true` なら起動を止め、任意なら同じ種類の `fallback` をたどる。
+代替先のない任意の音声と装飾用エフェクトは省略する。ステージ開始に必要な機体画像などは解決できなければ開始できない。
+
 ## 追加機能と制約
 
 - `enabledFeatures: []` なら基本の移動、ショット、被弾、スコア、ステージ終了で遊べる。追加機能の入力と HUD は無効になる。ボム、属性、ランク、グレイズ、アイテムの例は [DANMAKU KIT の設定](../apps/sample-title/config/game-definition.yaml) と [作例](content-authoring/examples/README.md) にある。
 - 共通ランタイムは縦 448、横 384、60 tick/秒で動く。画面サイズ、キー割り当て、HUD の配置は YAML の設定項目に含まれない。
+- ボスを指定する方法は [ボス戦](core-api.md#ボス戦) にある。共通ランタイムは先頭の 1 面を起動する。面選択・ボス HP 表示・通しプレイを実装するときは [Flight](../apps/orbitfall/src/runtime/flight.ts) と [再生記録](replay.md) を参照。
 - ここでの選択はビルド時に行う。プレイ中のタイトル切替は提供していない。ファイル起動時は最後にビルドした内容を使う。
 - ブラウザへは検証済みの定義、素材の一覧とファイル起動用画像を渡す。検証ツールと YAML の読み取りは Node.js 側で行う。診断の見方は [CLI ガイド](validate-content.md) にある。
