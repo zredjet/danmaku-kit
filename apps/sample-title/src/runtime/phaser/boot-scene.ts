@@ -15,6 +15,7 @@ export type BootSceneOptions = Readonly<{
   assetManifest: AssetManifest;
   /** manifest の相対 path と合成する base URL（Vite の `import.meta.env.BASE_URL`）。 */
   baseUrl: string;
+  embeddedSprites?: ReadonlyMap<string, string>;
   /** definition id から content の asset key を引く表。 */
   definitionAssets: ReadonlyMap<string, string>;
   viewPoolPlan: ViewPoolPlan;
@@ -58,7 +59,8 @@ export class BootScene extends Scene {
   }
 
   preload(): void {
-    const plan = planAssetLoads(this.#options.assetManifest, this.#options.baseUrl, this.#options.svgRasterScale);
+    const { assetManifest, baseUrl, svgRasterScale, embeddedSprites } = this.#options;
+    const plan = planAssetLoads(assetManifest, baseUrl, svgRasterScale, embeddedSprites);
     this.#requests = plan.requests;
     for (const [key, reason] of plan.notLoaded) {
       this.#failures.set(key, reason);

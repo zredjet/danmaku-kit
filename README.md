@@ -24,6 +24,19 @@ validate-content の診断と docs（[examples](docs/content-authoring/examples/
 - ステージ、敵、弾幕、弾、アセットは外部データとして定義する。
 - 斑鳩や東方のような精密操作と弾幕の読みやすさを重視する。
 
+## サンプルを直接遊ぶ
+
+初回は Node.js 24 以上と npm 11 系を用意し、リポジトリのルートで次を実行する。
+
+```sh
+npm install
+npm run build
+```
+
+[`apps/sample-title/index.html`](apps/sample-title/index.html) をブラウザで開き、タイトル画面で Enter を押す。
+サーバーは不要。`apps/sample-title/dist/index.html` からも起動できる。別の場所へ移すときは `dist` フォルダーごとコピーする。
+直接開いたときは最後にビルドした内容で動くので、ソースや画像を変更したら `npm run build` を再実行する。
+
 ## 開発コマンド
 
 前提:

@@ -9,4 +9,7 @@ declare module "virtual:sample-title/game-definition" {
 
   /** 同じ plugin が検証した asset manifest。path は base URL からの相対 path。 */
   export const assetManifest: AssetManifest;
+
+  /** ファイルからの起動に使う manifest の相対 path → 画像の data URL。production build でだけ埋め込む。 */
+  export const embeddedSprites: ReadonlyMap<string, string>;
 }

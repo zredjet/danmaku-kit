@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -39,12 +39,14 @@ export type ValidatedContent =
  */
 export function sampleTitleContentPlugin(paths: ValidateContentSourcePaths): Plugin {
   let isBuild = false;
+  let embedFrom: string | undefined;
   // page が最後に読み込んだ module が content を渡せたか。渡せていなければ、変更の event を受ける app が動いていない。
   let moduleLoaded = false;
   return {
     name: "sample-title-content",
     configResolved(config) {
       isBuild = config.command === "build";
+      embedFrom = isBuild && config.mode === "production" ? config.publicDir : undefined;
     },
     resolveId(id) {
       return id === GAME_DEFINITION_MODULE_ID ? RESOLVED_GAME_DEFINITION_MODULE_ID : null;
@@ -67,7 +69,10 @@ export function sampleTitleContentPlugin(paths: ValidateContentSourcePaths): Plu
       if (content.warning !== null) {
         this.warn(content.warning);
       }
-      return gameDefinitionModuleCode(content);
+      const sprites = embedFrom
+        ? await readEmbeddedSprites(content.assetManifest, embedFrom, (file) => this.addWatchFile(file))
+        : undefined;
+      return gameDefinitionModuleCode(content, sprites);
     },
     configureServer(server) {
       let pending = Promise.resolve();
@@ -111,8 +116,37 @@ export async function createGameDefinitionModule(paths: ValidateContentSourcePat
   return Object.freeze({ ok: true, code: gameDefinitionModuleCode(loaded), warning: loaded.warning });
 }
 
-function gameDefinitionModuleCode(content: Extract<ValidatedContent, { ok: true }>): string {
-  return `export default ${JSON.stringify(content.definition)};\nexport const assetManifest = ${JSON.stringify(content.assetManifest)};\n`;
+/** file: では Phaser が隣の画像を XHR で取得できない。検証済みの sprite だけを bundle に含める。 */
+async function readEmbeddedSprites(
+  manifest: RuntimeAssetManifest,
+  publicDir: string,
+  watch: (file: string) => void,
+): Promise<Map<string, string>> {
+  const sprites = new Map<string, string>();
+  for (const entry of Object.values(manifest.assets)) {
+    if (entry.type !== "sprite" || sprites.has(entry.path)) {
+      continue;
+    }
+    const file = path.join(publicDir, entry.path);
+    watch(file);
+    try {
+      const extension = path.extname(file).slice(1).toLowerCase();
+      const subtype = extension === "svg" ? "svg+xml" : extension === "jpg" ? "jpeg" : extension;
+      sprites.set(entry.path, `data:image/${subtype};base64,${await readFile(file, "base64")}`);
+    } catch (error) {
+      // 存在しない画像は通常の読み込み失敗と同じく、runtime で required / fallback を判定する。
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+  return sprites;
+}
+
+function gameDefinitionModuleCode(content: Extract<ValidatedContent, { ok: true }>, sprites = new Map<string, string>()): string {
+  return `export default ${JSON.stringify(content.definition)};\n`
+    + `export const assetManifest = ${JSON.stringify(content.assetManifest)};\n`
+    + `export const embeddedSprites = new Map(${JSON.stringify([...sprites])});\n`;
 }
 
 /**

@@ -1242,6 +1242,11 @@ Content からは `asset: enemy.scout` のように key だけを参照する。
 
 Core は `AssetManifest` の path、decode、fallback を知らない。Core に渡す registry には asset key catalog だけを含め、実 path を持つ manifest は Runtime/app 側が保持する。Runtime adapter は manifest path を `assetBaseUrl` または Vite の `import.meta.env.BASE_URL` と合成して読み込む。manifest の path は origin-root 絶対パスではなく、base-relative path とする。
 
+sample app の production build は `file:` でも動くように、ゲーム本体と検証済みの manifest が参照する sprite を `dist/game.js` にまとめる。
+`apps/sample-title/index.html` と `dist/index.html` を直接開くと、同じ classic script が起動する。
+`file:` のときだけ manifest の相対 path から埋め込んだ画像の data URL を引き、SVG の判定と描画倍率には元の path を使う。
+HTTP 配信時は従来どおり base URL から画像を読む。Vite の開発サーバーは `src/main.ts` を使い、既存の `dist` に依存しない。
+
 Manifest entry は `type`、`path`、`required`、`usage` を必須とし、`fallback`、`license`、`author`、`source` を任意 field として予約する。`usage` は `gameplay`、`ui`、`decorative`、`audio` のいずれかとする。`fallback` は同じ asset type の既存 key、または `runtime.` prefix の Runtime built-in asset だけを参照できる。fallback chain の cycle は validation error にする。`runtime.audio.silence` は manifest file を持たない built-in silent audio とし、Runtime adapter が提供する。
 
 validate-content は Phase 2A-8 から manifest entry を検証する（`tools/validate-content/src/asset-manifest.ts`）。manifest の root は `version: 1` と `assets` だけを持ち、`type` は `sprite`、`atlas`、`tilemap`、`audio`、`particle`、`effect`、`required` は boolean とする。`usage: audio` は `type: audio` の entry にだけ使う。`path` は scheme、先頭の `/`、`\`、空・`.`・`..` の segment を持たない base-relative path に限る。URL parser が `%2e` を `.` と同じ dot segment として扱うため `%2e%2e` のような percent-encoding した dot segment も拒否し、server が区切りとして decode し得る `%2f` / `%5c` も拒否する。`fallback` は `required: false` の entry だけが持て、同じ type の manifest key か `runtime.` の built-in asset を参照し、fallback chain の cycle は `assetManifest.fallbackCycle` にする。`runtime.` で始まる key は built-in 用に予約し、manifest には書けない。`loadValidatedGameDefinition()` は検証済みの `AssetManifest`（path を含む）を `GameDefinition` と別に返し、Core へは従来どおり key の一覧だけを渡す。

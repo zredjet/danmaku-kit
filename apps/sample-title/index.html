@@ -17,6 +17,21 @@
         height: 100%;
       }
 
+      #build-help {
+        position: absolute;
+        inset: 50% 0 auto;
+        transform: translateY(-50%);
+        margin: auto;
+        padding: 1rem;
+        max-width: 32rem;
+        color: #e2e8f0;
+        font: 1rem/1.8 system-ui, sans-serif;
+      }
+
+      #build-help code {
+        color: #7dd3fc;
+      }
+
       /*
        * canvas と DOM overlay の HUD を内部解像度の大きさの transform root に重ねる。letterbox の位置と表示の倍率は
        * src/ui/viewport-fit.ts が transform で当てる（design 12）。
@@ -163,6 +178,12 @@
   </head>
   <body>
     <div id="game"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <section id="build-help" hidden>
+      <h1>Danmaku Kit</h1>
+      <p>ゲーム本体を読み込めませんでした。プロジェクトのルートで次のコマンドを実行し、このページを再読み込みしてください。</p>
+      <pre><code>npm install
+npm run build</code></pre>
+    </section>
+    <script defer src="./dist/game.js" onerror="document.getElementById('build-help').hidden = false"></script>
   </body>
 </html>

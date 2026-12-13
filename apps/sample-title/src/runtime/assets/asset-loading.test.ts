@@ -24,6 +24,19 @@ test("joins base-relative paths to the base URL", () => {
   assert.equal(resolveAssetUrl("/danmaku-kit", "assets/a.png"), "/danmaku-kit/assets/a.png");
 });
 
+test("uses embedded sprites by manifest path and still scales SVGs and resolves other URLs", () => {
+  const url = "data:image/svg+xml;base64,PHN2Zy8+";
+  const plan = planAssetLoads(manifest({
+    "player.default": sprite("assets/player.svg"),
+    "enemy.scout": sprite("assets/scout.png"),
+  }), "./", 2, new Map([["assets/player.svg", url]]));
+
+  assert.deepEqual(plan.requests, [
+    { key: "enemy.scout", url: "./assets/scout.png", format: "image", rasterScale: 1 },
+    { key: "player.default", url, format: "svg", rasterScale: 2 },
+  ]);
+});
+
 test("loads sprites as images with SVGs rasterized at the given scale, leaves audio muted and other types unsupported", () => {
   const plan = planAssetLoads(manifest({
     "player.default": sprite("assets/sprites/player.svg"),

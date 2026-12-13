@@ -3,9 +3,12 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 import { sampleTitleContentPlugin } from "./vite/content-plugin.ts";
+import { fileLaunchPlugin, sampleTitleEntryPlugin } from "./vite/html-entry.ts";
 
 export default defineConfig({
   plugins: [
+    sampleTitleEntryPlugin(),
+    fileLaunchPlugin(),
     sampleTitleContentPlugin({
       gameDefinitionPath: fileURLToPath(new URL("./config/game-definition.yaml", import.meta.url)),
       contentRoot: fileURLToPath(new URL("./content", import.meta.url)),

@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 
 import { sampleTitleContentPlugin } from "../vite/content-plugin.ts";
+import { sampleTitleEntryPlugin } from "../vite/html-entry.ts";
 import { playerCenterRgb, readDump, readReplay, waitForLifecycle, waitForTicks } from "./support.ts";
 
 // content の hot reload（design 19、Phase 2B-8）は dev server だけの機能なので、この file は content を一時 directory へ写した dev
@@ -28,7 +29,10 @@ test.beforeAll(async () => {
     configFile: false,
     // 壊れた content を試す間の Vite の error log は想定どおりなので出さない。
     logLevel: "silent",
-    plugins: [sampleTitleContentPlugin({ gameDefinitionPath: path.join(workRoot, "config/game-definition.yaml"), contentRoot })],
+    plugins: [
+      sampleTitleEntryPlugin(),
+      sampleTitleContentPlugin({ gameDefinitionPath: path.join(workRoot, "config/game-definition.yaml"), contentRoot }),
+    ],
     server: { host: "127.0.0.1", port: 4190, strictPort: false },
   });
   await server.listen();

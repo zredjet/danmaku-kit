@@ -4,7 +4,7 @@ import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import { rankFeature } from "@danmaku-kit/core/features/rank";
-import gameDefinition, { assetManifest } from "virtual:sample-title/game-definition";
+import gameDefinition, { assetManifest, embeddedSprites } from "virtual:sample-title/game-definition";
 
 import { installDebugStateHook } from "./debug/debug-state-hook.ts";
 import { PreviewMode } from "./preview/preview-mode.ts";
@@ -96,6 +96,7 @@ const game = startSampleTitleGame({
   boot: {
     assetManifest,
     baseUrl: import.meta.env.BASE_URL,
+    embeddedSprites: window.location.protocol === "file:" ? embeddedSprites : undefined,
     definitionAssets: collectDefinitionAssets(gameDefinition),
     viewPoolPlan,
     svgRasterScale: svgRasterScaleFor(initialLayout.renderScale),

@@ -35,7 +35,12 @@ export type AssetLoadOutcome =
  * Phase 2A の loader は sprite を画像として読み、SVG は `svgRasterScale` 倍で rasterize する。audio は Phase 2A の対象外なので読まずに
  * 省略として扱い、atlas など未対応の type は読み込みに失敗した asset と同じ規則（required なら開始を止め、fallback があれば使う）に回す。
  */
-export function planAssetLoads(manifest: AssetManifest, baseUrl: string, svgRasterScale = 1): AssetLoadPlan {
+export function planAssetLoads(
+  manifest: AssetManifest,
+  baseUrl: string,
+  svgRasterScale = 1,
+  embeddedSprites?: ReadonlyMap<string, string>,
+): AssetLoadPlan {
   const requests: AssetLoadRequest[] = [];
   const notLoaded = new Map<string, string>();
   for (const [key, entry] of sortedEntries(manifest)) {
@@ -43,7 +48,7 @@ export function planAssetLoads(manifest: AssetManifest, baseUrl: string, svgRast
       const svg = entry.path.toLowerCase().endsWith(".svg");
       requests.push(Object.freeze({
         key,
-        url: resolveAssetUrl(baseUrl, entry.path),
+        url: embeddedSprites?.get(entry.path) ?? resolveAssetUrl(baseUrl, entry.path),
         format: svg ? "svg" : "image",
         rasterScale: svg ? svgRasterScale : 1,
       }));

@@ -47,7 +47,7 @@ test("builds a module that exports the validated sample title definition and ass
   assert.equal(module.warning, null);
   const lines = module.code.split("\n");
   const [definitionLine, manifestLine, rest] = [lines[0]!, lines[1]!, lines.slice(2)];
-  assert.deepEqual(rest, [""]);
+  assert.deepEqual(rest, ["export const embeddedSprites = new Map([]);", ""]);
   assert.equal(definitionLine.startsWith("export default ") && definitionLine.endsWith(";"), true);
   assert.equal(manifestLine.startsWith("export const assetManifest = ") && manifestLine.endsWith(";"), true);
   const definition = JSON.parse(definitionLine.slice("export default ".length, -1)) as GameDefinition;
