@@ -122,6 +122,10 @@ export function validateRestoreRuntimeEntities(
           enemy.value,
           content.pathsById.get(enemy.value.pathId)?.segments ?? [],
           state.expectedTick,
+          {
+            enemySpawnIndex: activeEnemyMatches.at(-1)?.spawnIndex ?? -1,
+            projectileTick: Math.max(activeEnemyBulletMatches.at(-1)?.tick ?? -1, activePlayerShotMatches.at(-1)?.spawnTick ?? -1),
+          },
         );
         if (!budget.ok) {
           return budget;

@@ -240,6 +240,28 @@ test("restore validates each runtime entity kind before accepting a session", ()
   ]);
 });
 
+test("matches a repeated enemy spawn after an older bullet left by the defeated enemy", () => {
+  const definition = createFireOnSpawnAtZeroDefinition();
+  const stage = definition.content.stages[0]!;
+  const action = { ...stage.timeline[0]!.action, position: { x: 192, y: 380 } };
+  stage.timeline = [{ tick: 0, action }, { tick: 2, action }];
+  definition.content.playerShots[0]!.damage = 10;
+  const loaded = createDanmakuCore().load(definition);
+  assert.ok(loaded.ok);
+  const session = startStageFromLoadedGame(loaded.value);
+  assertTickOk(session.tick(createShotInputFrame(0)), "defeat the first enemy");
+  assertTickOk(session.tick(createEmptyInputFrame(1)), "between spawns");
+  assertTickOk(session.tick(createEmptyInputFrame(2)), "spawn an identical enemy");
+  const snapshot = assertSerializeOk(session.serialize(), "before restore");
+  assert.deepEqual(snapshot.state.runtimeEntities.map(({ id, kind }) => [id, kind]), [
+    [1, "player"], [3, "enemyBullet"], [5, "enemy"], [6, "enemyBullet"],
+  ]);
+  const restored = loaded.value.restore(snapshot);
+  assert.ok(restored.ok, JSON.stringify(restored.ok ? null : restored.errors));
+  assert.deepEqual(restored.value.serialize(), session.serialize());
+  assert.deepEqual(restored.value.tick(createEmptyInputFrame(3)), session.tick(createEmptyInputFrame(3)));
+});
+
 test("restore rejects same-tick allocation order spoofing", () => {
   const definition = createDoubleFireOnSpawnAtZeroDefinition();
   const loaded = createDanmakuCore("core.test").load(definition);

@@ -174,13 +174,21 @@ export function consumeRestoreEnemySpawnBudget(
   enemy: EnemyRuntimeEntity,
   segments: readonly PathSegmentDefinition[],
   expectedTick: number,
+  preceding: Readonly<{ enemySpawnIndex: number; projectileTick: number }>,
 ): CoreResult<RestoreMatchedEnemySpawn> {
-  const index = candidates.findIndex((candidate) => (
+  const matches = (candidate: RestoreEnemySpawnCandidate) => (
     candidate.definitionId === enemy.definitionId
     && candidate.pathId === enemy.pathId
     && candidate.patternId === enemy.patternId
     && isEnemyAtPathProgress(enemy, candidate.position, segments, expectedTick - candidate.tick)
+  );
+  // 同じ位置に留まる敵が再登場すると、位置と path だけでは撃破済みの先発と区別できない。
+  // 小さい id の敵より後の spawn で、既存の敵弾・自機弾の生成 tick より後の候補を選ぶ。
+  const orderedIndex = candidates.findIndex((candidate) => (
+    candidate.allocationOrder > preceding.enemySpawnIndex && candidate.tick > preceding.projectileTick && matches(candidate)
   ));
+  // 順序だけが合わないときは、後段の採番順の検証で違反した組を報告する。
+  const index = orderedIndex < 0 ? candidates.findIndex(matches) : orderedIndex;
   if (index === -1) {
     return coreError("state.invalidShape", "enemy runtime entity must follow its path from a processed timeline spawn");
   }
