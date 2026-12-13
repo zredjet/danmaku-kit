@@ -74,15 +74,17 @@ test("checks each effect sheet at build time and keeps optional failures availab
   await appendFile(manifest, entry("flash", 1, true) + entry("optional", 2, false));
   const plugin = sampleTitleContentPlugin({ ...sampleTitlePaths, contentRoot });
   const warnings: string[] = [];
+  const watched = new Set<string>();
   const load = (mode: string) => {
     (plugin.configResolved as (config: unknown) => void)({ command: "build", mode, publicDir: root });
     return (plugin.load as (this: unknown, id: string) => Promise<string>).call({
       warn: (message: string) => warnings.push(message),
-      addWatchFile: () => undefined,
+      addWatchFile: (file: string) => watched.add(file),
     }, `\0${GAME_DEFINITION_MODULE_ID}`);
   };
   await writeFile(file, "<svg/>");
   await assert.rejects(load("test"), /fx\.flash.*flash\.png.*invalid PNG header/);
+  assert.ok(watched.has(file), "a corrected PNG must trigger the next watch build");
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
   await writeFile(file, Buffer.from(png, "base64"));
   assert.ok((await load("production")).includes(`data:image/png;base64,${png}`));

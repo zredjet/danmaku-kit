@@ -93,6 +93,21 @@ test("rejects invalid effect sheet fields at their YAML node", () => {
   assert.deepEqual(validate(effectManifest({ ...sheet, fps: undefined, anchor: { x: 1 } })).map((d) => d[2]), [
     base + ".fps", base + ".anchor.y",
   ]);
+  const multiline = effectManifest(sheet).replace(JSON.stringify(sheet), `
+      width: 64
+      height: 48
+      columns: 4
+      frames: 7
+      fps: 24
+      loop: true
+      anchor:
+        x: 0
+        y: 49
+        z.offset: 0`);
+  assert.deepEqual(validate(multiline).map((d) => d.slice(0, 3)), [
+    ["assetManifest.unknownField", 18, base + ".anchor.z.offset"],
+    ["assetManifest.invalidShape", 17, base + ".anchor.y"],
+  ]);
 });
 
 test("rejects malformed entries at the offending YAML node", () => {

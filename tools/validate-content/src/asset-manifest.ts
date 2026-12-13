@@ -172,65 +172,64 @@ function validateAssetManifestEntry(
 
 /** 画像ファイルは Vite 側で照合する。ここでは manifest のみで確かめられる範囲を検証する。 */
 function validateEffectSheet(context: ManifestDiagnostics, key: string, entry: Readonly<Record<string, unknown>>): void {
-  function invalid(field: string, message: string, code: OwnSchemaDiagnosticCode = "assetManifest.invalidShape"): void {
-    const parts = field ? field.split(".") : [];
+  function invalid(parts: readonly string[], message: string, code: OwnSchemaDiagnosticCode = "assetManifest.invalidShape"): void {
     const path = entryPath(key, ["sheet", ...parts].join("."));
     report(context, ["assets", key, "sheet", ...parts], code, message, path, key);
   }
 
   if (entry.type !== "effect" || typeof entry.path !== "string" || !entry.path.toLowerCase().endsWith(".png")) {
-    invalid("", "sheet requires an effect asset with a PNG path");
+    invalid([], "sheet requires an effect asset with a PNG path");
     return;
   }
   const sheet = asPlainRecord(entry.sheet);
   if (!sheet) {
-    invalid("", "effect sheet must be an object");
+    invalid([], "effect sheet must be an object");
     return;
   }
   for (const field of Object.keys(sheet)) {
     if (!SHEET_KEYS.includes(field)) {
-      invalid(field, `Unknown field at effect sheet.${field}`, "assetManifest.unknownField");
+      invalid([field], `Unknown field at effect sheet.${field}`, "assetManifest.unknownField");
     }
   }
   const positive = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
   for (const field of ["width", "height", "columns", "frames"] as const) {
     if (!positive(sheet[field])) {
-      invalid(field, `effect sheet ${field} must be a positive safe integer`);
+      invalid([field], `effect sheet ${field} must be a positive safe integer`);
     }
   }
   const { width, height, columns, frames } = sheet;
   if (positive(columns) && positive(frames)) {
     if (columns > frames) {
-      invalid("columns", "effect sheet columns must not exceed frames");
+      invalid(["columns"], "effect sheet columns must not exceed frames");
     }
     // PNG の IHDR に表せる寸法は 1〜2^31−1。最終行には空きコマを許す。
     if (positive(width) && width * columns > 0x7fff_ffff) {
-      invalid("width", "effect sheet width times columns exceeds the PNG width limit");
+      invalid(["width"], "effect sheet width times columns exceeds the PNG width limit");
     }
     if (positive(height) && height * Math.ceil(frames / columns) > 0x7fff_ffff) {
-      invalid("height", "effect sheet height times rows exceeds the PNG height limit");
+      invalid(["height"], "effect sheet height times rows exceeds the PNG height limit");
     }
   }
   if (!positive(sheet.fps) || sheet.fps > 60) {
-    invalid("fps", "effect sheet fps must be an integer from 1 to 60");
+    invalid(["fps"], "effect sheet fps must be an integer from 1 to 60");
   }
   if (typeof sheet.loop !== "boolean") {
-    invalid("loop", "effect sheet loop must be a boolean");
+    invalid(["loop"], "effect sheet loop must be a boolean");
   }
   const anchor = asPlainRecord(sheet.anchor);
   if (!anchor) {
-    invalid("anchor", "effect sheet anchor must be a point in frame pixels");
+    invalid(["anchor"], "effect sheet anchor must be a point in frame pixels");
     return;
   }
   for (const field of Object.keys(anchor)) {
     if (field !== "x" && field !== "y") {
-      invalid(`anchor.${field}`, `Unknown field at effect sheet.anchor.${field}`, "assetManifest.unknownField");
+      invalid(["anchor", field], `Unknown field at effect sheet.anchor.${field}`, "assetManifest.unknownField");
     }
   }
   for (const [axis, dimension] of [["x", width], ["y", height]] as const) {
     const value = anchor[axis];
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (positive(dimension) && value > dimension)) {
-      invalid(`anchor.${axis}`, `effect sheet anchor.${axis} must be within the frame`);
+      invalid(["anchor", axis], `effect sheet anchor.${axis} must be within the frame`);
     }
   }
 }

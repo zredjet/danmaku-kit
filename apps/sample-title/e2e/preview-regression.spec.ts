@@ -20,7 +20,7 @@ async function openPaused(page: Page, query: string): Promise<void> {
 
 /**
  * pause 中に N を押して、次に実行する tick が `tick` になるまで 1 tick ずつ進める。1 tick ごとに render frame を待ち、view を tick
- * ごとに同期させる（hit spark のように、直前に描いた位置に出る演出が、1 frame にまとめて進めた tick の数で変わらないようにする）。
+ * ごとに同期させる。撃破の spark は消滅した tick の座標に出し、ポーズ中の経過時間では進めない。
  */
 async function stepTo(page: Page, tick: number): Promise<void> {
   const from = (await readDump(page)).tick;
