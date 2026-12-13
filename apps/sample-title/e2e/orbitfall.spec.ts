@@ -3,6 +3,7 @@ import { copyFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createDanmakuCore, type GameFrame, type InputFrame } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 import { expect, test, type Page } from "@playwright/test";
@@ -43,7 +44,7 @@ test("ORBITFALL campaign clears all bosses through the menu, with replay and ind
     gameDefinitionPath: path.join(root, "config/game-definition.yaml"), contentRoot: path.join(root, "content"),
   });
   if (!pack.ok) throw new Error(JSON.stringify(pack.runResult.output));
-  const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature] }).load(pack.definition));
+  const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature, bossFeature] }).load(pack.definition));
   try {
     await server.listen();
     await page.goto(server.resolvedUrls!.local[0]!);
@@ -61,7 +62,7 @@ test("ORBITFALL campaign clears all bosses through the menu, with replay and ind
         const input = pilot(tick, frame);
         commands.push(input);
         frame = unwrap(session.tick(input));
-        if (frame.events.some((e) => e.type === "entitySpawned" && e.definitionId === sector.boss)) boss = tick;
+        if (frame.events.some((e) => e.type === "bossAppeared")) boss = tick;
         if (frame.state.status !== "playing") break;
       }
       expect(boss).toBeGreaterThan(0);
@@ -70,7 +71,8 @@ test("ORBITFALL campaign clears all bosses through the menu, with replay and ind
       expect(mid.stage).toBe(sector.id);
       expect(mid.hp).toBeGreaterThan(0);
       await expect(page.locator("#boss")).toBeVisible();
-      await expect(page.locator("#boss b")).toHaveText(sector.boss.slice(6).toUpperCase());
+      const encounter = pack.definition.content.stages.find((stage) => stage.id === sector.id)!.boss!;
+      await expect(page.locator("#boss b")).toHaveText(encounter.enemy.slice(6).toUpperCase());
       const end = await step(page, commands.slice(boss + 160));
       expect(end.effects.some((item) => item.key === "boss")).toBe(true);
       score += frame!.state.score;

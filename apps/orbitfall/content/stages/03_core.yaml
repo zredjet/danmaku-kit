@@ -1,4 +1,5 @@
 id: stage.03_core
+boss: { enemy: enemy.citadel, warningTicks: 120 }
 version: 1
 difficulties: [normal]
 timeline:

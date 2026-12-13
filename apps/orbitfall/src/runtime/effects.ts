@@ -44,9 +44,12 @@ export class Effects {
 
   collect(flight: Flight, frame: GameFrame, sound: (cue: EventSound) => void): void {
     const player = frame.state.entities.find((e) => e.kind === "player")!;
-    if (frame.tick === flight.bossTick - 120) sound("warning");
+    const defeated = frame.events.find((event) => event.type === "bossDefeated");
     for (const event of frame.events) {
       switch (event.type) {
+        case "bossWarning":
+          sound("warning");
+          break;
         case "playerShotsSpawnedBatch":
           sound("shot");
           break;
@@ -70,7 +73,9 @@ export class Effects {
           const position = event.position ?? previous?.position;
           if (!position) break;
           if (event.entityKind === "enemy") {
-            const key = (event.definitionId ?? previous?.definitionId) === flight.sector.boss ? "boss" : "burst";
+            const isBoss = defeated ? defeated.entityId === event.entityId
+              : !frame.state.features?.boss && (event.definitionId ?? previous?.definitionId) === flight.boss.enemy;
+            const key = isBoss ? "boss" : "burst";
             this.#spawn(key, position, key === "boss" ? 1.3 : 0.9);
             sound(key);
           } else {

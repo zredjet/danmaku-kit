@@ -1,10 +1,24 @@
 import { freezeFeatureState } from "../../extension/feature-module.ts";
-import type { FeatureRestoreContext, FeatureStageBase, LoadedFeature } from "../../extension/feature-module.ts";
+import type { FeatureRestoreContext, FeatureStageBase, LoadedFeature, PatternHistory } from "../../extension/feature-module.ts";
 import { coreError, okResult } from "../../result.ts";
 import type { CoreResult } from "../../result.ts";
 import type { CommittedFeatureState } from "../../state/committed-state.ts";
 import type { SerializedEnabledFeatureState } from "../types.ts";
 import type { SpawnModifiers } from "../../shared/pattern-modifiers.ts";
+
+/** 発射元を検証する前に、各形態で使った pattern とその期間を取り出す。 */
+export function restorePatternHistory(
+  states: readonly SerializedEnabledFeatureState[],
+  provider: LoadedFeature | undefined,
+  context: FeatureStageBase & Readonly<{ expectedTick: number }>,
+): CoreResult<PatternHistory | null> {
+  if (!provider?.module.restorePatternHistory) return okResult(null);
+  const state = states.find((entry) => entry.feature === provider.module.feature);
+  if (!state || state.stateVersion !== provider.module.stateVersion) {
+    return coreError("state.featureMismatch", "Missing or incompatible pattern history");
+  }
+  return provider.module.restorePatternHistory(state.payload, { ...context, content: provider.content });
+}
 
 /** 時刻表の復元だけを先に行う。実体との照合は全 entity の検証後に restoreState で行う。 */
 export function restorePatternModifiers(

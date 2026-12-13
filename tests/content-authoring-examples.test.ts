@@ -69,7 +69,7 @@ const DEFINITION_KEYS = {
     life: true,
     shot: true,
   } satisfies ShownKeys<PlayerDefinition>,
-  stages: { id: true, version: true, difficulties: true, timeline: true } satisfies ShownKeys<StageDefinition>,
+  stages: { id: true, version: true, difficulties: true, timeline: true, boss: false } satisfies ShownKeys<StageDefinition>,
   enemies: {
     id: true, version: true, asset: true, collision: true, hp: true, score: true, affinity: true, drops: true,
   } satisfies ShownKeys<EnemyDefinition>,
@@ -176,7 +176,7 @@ test("shows every content collection and every field of the definitions", async 
   assert.deepEqual(unshownKeys(FEATURE_COLLECTIONS, [features]), []);
   assert.deepEqual(definition.enabledFeatures, ["bomb", "graze", "affinity", "rank", "pickup"]);
   assert.deepEqual(new Set(features.bombs?.flatMap((bomb) => bomb.effects.map((effect) => effect.type))), new Set(Object.keys(BOMB_EFFECTS)));
-  assert.ok(Object.keys(assetManifest.assets).length > 0);
+  assert.ok(Object.values(assetManifest.assets).some((entry) => entry.type === "effect" && entry.sheet));
   const collections: Readonly<Record<keyof typeof DEFINITION_KEYS, readonly object[]>> = {
     ...content,
     bombs: features.bombs ?? [],

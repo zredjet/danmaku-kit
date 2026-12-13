@@ -148,7 +148,7 @@ async function listBasicSourceSubpaths() {
 }
 
 /** feature id（design 20）ごとの `src/features/` の directory 名。 */
-const FEATURE_DIRECTORIES = Object.freeze(["bomb", "graze", "affinity", "rank", "pickup", "advanced-scoring"]);
+const FEATURE_DIRECTORIES = Object.freeze(["bomb", "graze", "affinity", "rank", "pickup", "advanced-scoring", "boss"]);
 
 /** `src/features/` の directory 名。feature がまだなければ空。 */
 async function listFeatureDirectories() {

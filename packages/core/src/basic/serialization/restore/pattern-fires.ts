@@ -1,4 +1,5 @@
-import type { PathSegmentDefinition } from "../../content/types.ts";
+import type { PathSegmentDefinition, PatternId } from "../../content/types.ts";
+import type { PatternHistory } from "../../extension/feature-module.ts";
 import type { EnemyBulletRuntimeEntity } from "../../entities/enemy-bullet/model.ts";
 import type { EnemyRuntimeEntity } from "../../entities/enemy/model.ts";
 import type { Vector2 } from "../../entities/model-common.ts";
@@ -26,15 +27,16 @@ import { resolvePathRunnerAt } from "../../simulation/path-runner.ts";
 /**
  * `steps` を持つ pattern で enemy を spawn した処理済み timeline step。restore が pattern の発射を spawn から求め直すのに使う。
  *
- * `lastFireElapsedTicks` は enemy が生き残っていれば run を実行できる最後の経過 tick（spawn tick が 0）で、path を終えて cleanup
- * される enemy はその tick まで、残る enemy は `expectedTick - 1` までになる。撃破された tick は分からないため、撃破されなかった
- * 場合の上限として扱う。
+ * 位置は常に spawnTick 基準。発射だけは pattern を開始するたびに elapsed tick を 0 に戻す。
+ * 最後に発射できるのは次の形態への遷移、退場、撃破、または保存直前のうち最も早い tick。
  */
 export type RestorePatternFireSource = Readonly<{
   spawnIndex: number;
   spawnTick: number;
   spawnPosition: Vector2;
   segments: readonly PathSegmentDefinition[];
+  patternId: PatternId;
+  patternTick: number;
   schedule: PatternSchedule;
   modifiers?: PatternModifiers;
   lastFireElapsedTicks: number;
@@ -76,23 +78,41 @@ function scheduleOf(program: PatternProgram, frequency = 1): PatternSchedule {
 }
 
 /** 処理済み timeline step の spawn から、pattern の発射を求め直す source を作る。 */
-export function createRestorePatternFireSource(
+export function createRestorePatternFireSources(
   spawn: Readonly<{ spawnIndex: number; spawnTick: number; spawnPosition: Vector2 }>,
-  program: PatternProgram,
+  initialPattern: PatternId,
+  programs: ReadonlyMap<string, PatternProgram>,
   segments: readonly PathSegmentDefinition[],
   expectedTick: number,
-  modifiers?: PatternModifiers,
-): RestorePatternFireSource {
-  return Object.freeze({
-    ...spawn,
-    segments,
-    modifiers,
-    schedule: scheduleOf(program, modifiers?.frequency),
-    lastFireElapsedTicks: Math.min(
-      expectedTick - 1 - spawn.spawnTick,
-      resolveLastAliveElapsedTicks(spawn.spawnPosition, segments),
-    ),
-  });
+  modifiers: PatternModifiers | undefined,
+  history: PatternHistory | null,
+): CoreResult<readonly RestorePatternFireSource[]> {
+  const exitTick = spawn.spawnTick + resolveLastAliveElapsedTicks(spawn.spawnPosition, segments);
+  if (history && (history.escaped ? history.endTick !== exitTick : (history.endTick ?? expectedTick - 1) >= exitTick)) {
+    return coreError("state.invalidShape", "Pattern history does not match the enemy's departure");
+  }
+  const sources: RestorePatternFireSource[] = [];
+  let patternTick = spawn.spawnTick;
+  let patternId = initialPattern;
+  const changes = history?.changes ?? [];
+  for (let index = 0; index <= changes.length; index++) {
+    const change = changes[index];
+    const program = programs.get(patternId);
+    if (program) {
+      const lastTick = change?.tick ?? history?.endTick ?? Math.min(expectedTick - 1, exitTick);
+      sources.push(Object.freeze({
+        ...spawn, segments, patternId, patternTick, modifiers,
+        schedule: scheduleOf(program, modifiers?.frequency),
+        lastFireElapsedTicks: lastTick - patternTick,
+      }));
+    }
+    if (change) {
+      // ダメージを受けた tick の発射は旧形態。次の tick の runner が初期状態から始まる。
+      patternTick = change.tick + 1;
+      patternId = change.pattern;
+    }
+  }
+  return okResult(sources);
 }
 
 /** enemy が撃破されずにいた場合に、source の pattern が撃つ弾数の上限を返す。`nextEntityId` の到達可能性に使う。 */
@@ -117,7 +137,7 @@ export function takeRestorePatternBullet(
 ): RestorePatternBulletMatch | null {
   const fireTick = expectedTick - bullet.ageTicks;
   for (const source of sources) {
-    const elapsedTicks = fireTick - source.spawnTick;
+    const elapsedTicks = fireTick - source.patternTick;
     if (elapsedTicks < 0 || elapsedTicks > source.lastFireElapsedTicks) {
       continue;
     }
@@ -125,11 +145,11 @@ export function takeRestorePatternBullet(
     if (!run || run.bulletCount === 0) {
       continue;
     }
-    const origin = resolvePathRunnerAt(source.spawnPosition, source.segments, elapsedTicks).position;
+    const origin = resolvePathRunnerAt(source.spawnPosition, source.segments, fireTick - source.spawnTick).position;
     if (!isSameRestorePosition(origin, bullet.spawnPosition)) {
       continue;
     }
-    const groupKey = `${source.spawnIndex}:${elapsedTicks}`;
+    const groupKey = `${source.spawnIndex}:${fireTick}`;
     const lastMatched = lastMatchedPositions.get(groupKey) ?? -1;
     let position = -1;
     for (const [fireIndex, fire] of run.fires.entries()) {
@@ -151,7 +171,7 @@ export function takeRestorePatternBullet(
 }
 
 /**
- * `patternRunnerStates` が、`steps` を持つ pattern で動く active enemy ごとに 1 つずつあり、spawn tick から `expectedTick` まで
+ * `patternRunnerStates` が、`steps` を持つ pattern で動く active enemy ごとに 1 つずつあり、現在の形態の開始 tick から `expectedTick` まで
  * 進めた runner と一致することを検証して、enemy id 順の runner を返す。
  */
 export function validateRestorePatternRunners(
@@ -160,15 +180,15 @@ export function validateRestorePatternRunners(
   sourcesBySpawnIndex: ReadonlyMap<number, RestorePatternFireSource>,
   expectedTick: number,
 ): CoreResult<readonly EnemyPatternRunner[]> {
-  const expected = enemies.flatMap(({ enemy, spawnIndex, spawnTick }) => {
+  const expected = enemies.flatMap(({ enemy, spawnIndex }) => {
     const source = sourcesBySpawnIndex.get(spawnIndex);
     return source
       ? [{
         runnerId: patternRunnerIdOfEnemy(enemy.id),
         runner: Object.freeze({
           enemyId: enemy.id,
-          patternId: enemy.patternId,
-          state: patternRunnerStateAt(source.schedule, expectedTick - spawnTick),
+          patternId: source.patternId,
+          state: patternRunnerStateAt(source.schedule, expectedTick - source.patternTick),
         }),
       }]
       : [];

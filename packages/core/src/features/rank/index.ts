@@ -104,10 +104,11 @@ export const rankFeature: DanmakuCoreFeature = defineFeature<RankState, null>({
       return parsed;
     }
     const { enemyIds, spawnRanks, value } = parsed.value;
-    const active = new Set(context.activeEntities.filter((entity) => entity.kind === "enemy").map((entity) => entity.id));
+    // 履歴から採番 tick が判明した撃破済みの敵も許す。自機や弾に割り当てた ID は敵には使えない。
+    const nonEnemies = new Set(context.activeEntities.filter((entity) => entity.kind !== "enemy").map((entity) => entity.id));
     for (const [index, id] of enemyIds.entries()) {
-      if (id >= context.nextEntityId || (context.entityAllocationTicks.has(id)
-        && (!active.has(id) || context.entityAllocationTicks.get(id) !== context.stage.timeline[index]!.tick))) {
+      const tick = context.entityAllocationTicks.get(id);
+      if (id >= context.nextEntityId || nonEnemies.has(id) || (tick !== undefined && tick !== context.stage.timeline[index]!.tick)) {
         return coreError("state.invalidShape", "rank history contains an inconsistent entity allocation");
       }
     }

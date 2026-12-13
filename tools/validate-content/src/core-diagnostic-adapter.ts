@@ -6,6 +6,7 @@ import {
 } from "@danmaku-kit/core";
 import { affinityFeature } from "@danmaku-kit/core/features/affinity";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import { rankFeature } from "@danmaku-kit/core/features/rank";
@@ -44,7 +45,7 @@ export function validateContentDefinition(
   // validate-content は Core の持つ optional feature をすべて登録し、`enabledFeatures` で有効にした feature の content を検証する。
   const result = createDanmakuCore({
     coreVersion: "validate-content",
-    features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature],
+    features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature, bossFeature],
   }).load(definition as GameDefinition);
   if (!result.ok) {
     return Object.freeze(result.errors.map((error) => mapCoreError(error, sourceIndex)));

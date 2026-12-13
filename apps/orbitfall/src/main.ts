@@ -1,5 +1,6 @@
 import { createDanmakuCore, type InputFrame } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import definition, { assetManifest, embeddedAssets } from "virtual:sample-title/game-definition";
 import { planAssetLoads, resolveAssetLoadResults, resolveLoadedAssets } from "../../sample-title/src/runtime/assets/asset-loading.ts";
@@ -27,7 +28,7 @@ async function start(): Promise<void> {
   const style = document.createElement("style");
   style.textContent = menuStyle + gameStyle;
   document.head.append(style);
-  const core = createDanmakuCore({ features: [bombFeature, grazeFeature] });
+  const core = createDanmakuCore({ features: [bombFeature, grazeFeature, bossFeature] });
   const game = unwrap(core.load(definition));
   const plan = planAssetLoads(assetManifest, import.meta.env.BASE_URL, 1, embeddedAssets);
   const [graphics, sounds] = await Promise.all([

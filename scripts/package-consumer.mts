@@ -2,6 +2,7 @@
 import { createDanmakuCore, type StageStatus } from "@danmaku-kit/core";
 import { affinityFeature } from "@danmaku-kit/core/features/affinity";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import { rankFeature } from "@danmaku-kit/core/features/rank";
@@ -17,7 +18,7 @@ for (const specifier of ["@danmaku-kit/core/dist/basic/core.js", "@danmaku-kit/v
   }
 }
 
-const core = createDanmakuCore({ features: [affinityFeature, bombFeature, grazeFeature, pickupFeature, rankFeature] });
+const core = createDanmakuCore({ features: [affinityFeature, bombFeature, grazeFeature, pickupFeature, rankFeature, bossFeature] });
 for (const title of ["sample-title", "lumen-tide"]) {
   const result = await loadValidatedGameDefinition({
     gameDefinitionPath: `${title}/config/game-definition.yaml`,

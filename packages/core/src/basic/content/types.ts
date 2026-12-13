@@ -14,7 +14,7 @@ export function isKnownDifficulty(value: unknown): value is Difficulty {
  *
  * `enabledFeatures` は `createDanmakuCore()` に module が渡された feature だけを受け付ける（design 20）。
  */
-export const KNOWN_ENABLED_FEATURES = Object.freeze(["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring"] as const);
+export const KNOWN_ENABLED_FEATURES = Object.freeze(["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring", "boss"] as const);
 export type EnabledFeature = (typeof KNOWN_ENABLED_FEATURES)[number];
 
 /** 自機定義の namespace 付き ID。 */
@@ -84,18 +84,25 @@ export type PlayerDefinition = {
   };
 };
 
-/**
- * ステージの最小 content 定義。
- *
- * basic core では clear 条件や boss phase は持たず、timeline から敵の spawn 参照を
- * 解決できることを最低ラインにする。
- */
+/** ステージの難易度と出現予定。ボスも通常の敵と同じ timeline 上で出現する。 */
 export type StageDefinition = {
   id: StageId;
   version: number;
   difficulties: readonly Difficulty[];
   timeline: readonly StageTimelineStep[];
+  /** boss feature。未指定の面は通常の全滅・退場条件で終了する。 */
+  boss?: BossDefinition;
 };
+
+/** 面の timeline で 1 回だけ出る敵をボスとして選ぶ。警告は出現の warningTicks 前（0 で無効）。 */
+export type BossDefinition = {
+  enemy: EnemyId;
+  warningTicks: number;
+  phases?: readonly BossPhaseDefinition[];
+};
+
+/** 今の形態の下限 HP。閾値以下になれば次の形態へ進み、最後の下限 0 で撃破する。 */
+export type BossPhaseDefinition = { id: string; hpTo: number; pattern: PatternId };
 
 /** 固定 tick 上で実行される stage timeline の 1 手順。 */
 export type StageTimelineStep = {

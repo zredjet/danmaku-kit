@@ -28,5 +28,6 @@ test("keeps canonical enabled feature order stable", () => {
     "rank",
     "pickup",
     "advancedScoring",
+    "boss",
   ]);
 });

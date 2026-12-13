@@ -8,7 +8,7 @@ import {
   MAX_SPAWNS_PER_TICK,
   MAX_STAGE_TIMELINE_STEPS,
 } from "../runtime-budgets.ts";
-import { FEATURE_BULLET_FIELDS, FEATURE_ENEMY_FIELDS, FEATURE_GAME_FIELDS, FEATURE_PLAYER_FIELDS } from "../feature-fields.ts";
+import { FEATURE_BULLET_FIELDS, FEATURE_ENEMY_FIELDS, FEATURE_GAME_FIELDS, FEATURE_PLAYER_FIELDS, FEATURE_STAGE_FIELDS } from "../feature-fields.ts";
 import { KNOWN_ENABLED_FEATURES } from "../types.ts";
 import type { EnabledFeature, GameDefinition } from "../types.ts";
 import {
@@ -145,7 +145,10 @@ export function validateDefinitionShape(
   ));
   stages.items.forEach(({ record: stage, index }) => validateContentItem(
     `content.stages[${index}]`, "stage", stage, errors,
-    () => validateStageShape(stage, errors),
+    () => {
+      validateFeatureFields("stage", stage, FEATURE_STAGE_FIELDS, listedFeatures, errors);
+      validateStageShape(stage, errors);
+    },
   ));
   enemies.items.forEach(({ record: enemy, index }) => validateContentItem(
     `content.enemies[${index}]`, "enemy", enemy, errors,
@@ -309,7 +312,7 @@ function validatePlayerShape(player: Record<string, unknown>, listedFeatures: Re
 
 /** StageDefinition の shape validation。 */
 function validateStageShape(stage: Record<string, unknown>, errors: CoreError[]): void {
-  validateAllowedKeys("stage", stage, ["id", "version", "difficulties", "timeline"], errors);
+  validateAllowedKeys("stage", stage, ["id", "version", "difficulties", "timeline", ...Object.keys(FEATURE_STAGE_FIELDS)], errors);
   validateNonEmptyString("stage.id", stage.id, errors);
   validatePositiveInteger("stage.version", stage.version, errors);
   validateDifficultyArray("stage.difficulties", stage.difficulties, errors);

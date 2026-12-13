@@ -13,6 +13,7 @@ import type {
   LoadedFeature,
 } from "../extension/feature-module.ts";
 import { okResult } from "../result.ts";
+import { createEnemyPatternRunner } from "../patterns/pattern-runner.ts";
 import type { CoreError, CoreResult } from "../result.ts";
 import type { SerializedJsonValue } from "../serialization/types.ts";
 import { deepFreezeClone } from "../shared/immutable.ts";
@@ -68,18 +69,30 @@ export function advanceFeatureSystems(
     } else if (phase.slot === "beforePlayerHit") {
       advanced = module.systems.beforePlayerHit!(current.state, { ...shared, queryEnemyBullets: phase.queryEnemyBullets });
     } else {
-      readonlyEntities ??= Object.freeze(phase.entities.map((entity) => toReadonlyEntityState(entity)));
       const tickContext = {
         ...shared,
-        entities: readonlyEntities,
+        // ボスの登場時など、実際に参照した tick にだけ読み取り用コピーを作る。
+        get entities() {
+          return readonlyEntities ??= Object.freeze(phase.entities.map((entity) => toReadonlyEntityState(entity)));
+        },
         allocateEntityIds: (count: number) => allocateEntityIds(working, count),
       };
       advanced = phase.slot === "spawn"
         ? module.systems.spawn!(current.state, tickContext)
         : module.systems.scoring!(current.state, {
-          ...tickContext,
+          ...shared,
+          get entities() { return tickContext.entities; },
+          allocateEntityIds: tickContext.allocateEntityIds,
           defeatedEnemies: phase.defeatedEnemies,
           clearedBulletCount: phase.clearedBulletCount,
+          restartPattern: (entityId, patternId) => {
+            const index = working.patternRunners.findIndex((runner) => runner.enemyId === entityId);
+            if (index < 0) {
+              misuse.push({ code: "stageSession.fatal", message: "Cannot replace a missing enemy pattern runner" });
+            } else {
+              working.patternRunners[index] = createEnemyPatternRunner(entityId, patternId);
+            }
+          },
           addScore: (delta) => {
             if (!Number.isSafeInteger(delta) || delta < 0 || !Number.isSafeInteger(working.score + delta)) {
               misuse.push({ code: "stageSession.fatal", message: `${module.feature} feature added an invalid score: ${delta}` });

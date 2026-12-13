@@ -12,8 +12,11 @@ import { createHashableGameState } from "../state/hashable-projection.ts";
 /** headless dump が固定する runtime entity kind ごとの件数。 */
 export type HeadlessDebugEntityCounts = Readonly<Record<RuntimeEntityState["kind"], number>>;
 
+// 既存の dump にゼロの項目を増やさず、boss の event は発生時だけ記録する。
+type BossEventType = Extract<GameEvent["type"], `boss${string}`>;
+type Counts = Record<Exclude<GameEvent["type"], BossEventType>, number> & Partial<Record<BossEventType, number>>;
 /** 直前の成功 tick で frame に出した gameplay event type ごとの件数。 */
-export type HeadlessDebugEventCounts = Readonly<Record<GameEvent["type"], number>>;
+export type HeadlessDebugEventCounts = Readonly<Counts>;
 
 /**
  * state hash と同じ committed checkpoint を調査する test-only headless dump。
@@ -130,7 +133,7 @@ export function createHeadlessDebugTickMetrics(
 function countHeadlessDebugEvents(
   events: readonly Readonly<{ type: GameEvent["type"] }>[],
 ): HeadlessDebugEventCounts {
-  const counts: Record<GameEvent["type"], number> = {
+  const counts: Counts = {
     stageStarted: 0,
     tickAdvanced: 0,
     entitySpawned: 0,
@@ -151,7 +154,7 @@ function countHeadlessDebugEvents(
     pickupCollected: 0,
   };
   for (const event of events) {
-    counts[event.type] += 1;
+    counts[event.type] = (counts[event.type] ?? 0) + 1;
   }
   return Object.freeze(counts);
 }

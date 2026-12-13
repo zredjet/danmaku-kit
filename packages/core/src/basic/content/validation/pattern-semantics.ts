@@ -34,8 +34,11 @@ export function validatePatternSemantics(
     const stepsPath = `content.patterns[${index}].steps`;
     const context = { schemaPath: stepsPath, referrerId: pattern.id } as const;
     const branched = hasDifficultyBranch(pattern);
+    // 通常の spawn に加え、ボスの第 2 形態以降で初めて使う difficulty も対象。
+    // boss の詳細な shape はこの後で feature が検証するため、ここでは不正な値を読み飛ばす。
     const stageDifficulties = new Set(stages
-      .filter((stage) => stage.timeline.some((step) => step.action.pattern === pattern.id))
+      .filter((stage) => stage.timeline.some((step) => step.action.pattern === pattern.id)
+        || (Array.isArray(stage.boss?.phases) && stage.boss.phases.some((phase) => phase?.pattern === pattern.id)))
       .flatMap((stage) => stage.difficulties));
     const reaching = stageDifficulties.size > 0
       ? KNOWN_DIFFICULTIES.filter((difficulty) => stageDifficulties.has(difficulty))

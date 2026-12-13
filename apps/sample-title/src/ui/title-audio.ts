@@ -36,16 +36,18 @@ export class TitleAudio implements AudioPort {
   observe(events: Parameters<AudioPort["observe"]>[0]): void {
     const bank = this.#bank;
     if (!bank?.available) return;
+    const boss = events.find((event) => event.type === "bossDefeated");
     for (const event of events) {
       switch (event.type) {
         case "stageStarted": bank.play("launch"); break;
         case "playerShotsSpawnedBatch": bank.play("shot"); break;
         case "bombUsed": bank.play("bomb"); break;
         case "playerHit": bank.play("damage"); break;
+        case "bossWarning": bank.play("warning"); break;
         case "stageCleared": bank.play("clear"); break;
         case "entityDestroyed":
           if (event.entityKind === "playerShot") bank.play("hit");
-          if (event.entityKind === "enemy") bank.play("burst");
+          if (event.entityKind === "enemy") bank.play(boss?.entityId === event.entityId ? "boss" : "burst");
           break;
       }
     }

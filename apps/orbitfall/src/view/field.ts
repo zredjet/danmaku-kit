@@ -78,7 +78,7 @@ export class Field {
     const guard = Math.max(state.player.invincibleTicksRemaining, state.features?.bombInvincibleTicksRemaining ?? 0);
     for (const item of state.entities) {
       if (item.kind === "enemy") {
-        if (item.definitionId === flight.sector.boss) {
+        if (item.id === state.features?.boss?.entityId) {
           ctx.shadowColor = flight.sector.color;
           ctx.shadowBlur = 15;
         }

@@ -133,6 +133,34 @@ test("reports a disabled graze field and maps an invalid radius to the player YA
   }]);
 });
 
+test("locates a missing boss phase pattern in the stage YAML", async (context) => {
+  const fixture = await createTemporaryContent(context, "enemy.scout");
+  const source = await readFile(fixture.gameDefinitionPath, "utf8");
+  await writeFile(fixture.gameDefinitionPath, source.replace("enabledFeatures: []", "enabledFeatures: [boss]"));
+  const stage = path.join(fixture.contentRoot, "stages", "stage_01.yaml");
+  await appendFile(stage, [
+    "boss:",
+    "  enemy: enemy.scout",
+    "  warningTicks: 30",
+    "  phases:",
+    "    - id: final",
+    "      hpTo: 0",
+    "      pattern: pattern.missing",
+  ].join("\n"));
+  const capture = createIoCapture();
+  assert.equal(await runValidateContentCli([
+    "--game-definition", fixture.gameDefinitionPath, "--content-root", fixture.contentRoot, "--format", "json",
+  ], capture.io), 1);
+  const { diagnostics } = JSON.parse(capture.stdout());
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].code, "pattern.notFound");
+  assert.equal(diagnostics[0].schemaPath, "content.stages[0].boss.phases[0].pattern");
+  assert.equal(diagnostics[0].referrerId, "stage.stage_01");
+  assert.equal(diagnostics[0].path, stage);
+  assert.equal(diagnostics[0].line, 18);
+  assert.equal(diagnostics[0].column, 16);
+});
+
 test("locates new feature references in the game definition and the player YAML", async (context) => {
   const fixture = await createTemporaryContent(context, "enemy.scout");
   await writeFile(fixture.gameDefinitionPath, [

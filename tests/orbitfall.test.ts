@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createDanmakuCore } from "@danmaku-kit/core";
 import type { CoreResult, GameFrame, InputFrame, SerializedGameState, StageId } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 import { createOrbitfallPilot } from "./fixtures/orbitfall-inputs.ts";
@@ -28,7 +29,7 @@ const pack = await loadValidatedGameDefinition({
 assert.ok(pack.ok, JSON.stringify(pack.runResult.output));
 assert.deepEqual(pack.runResult.output.diagnostics, []);
 const definition = pack.definition;
-const core = createDanmakuCore({ features: [bombFeature, grazeFeature] });
+const core = createDanmakuCore({ features: [bombFeature, grazeFeature, bossFeature] });
 const game = read(core.load(definition));
 const seed = "orbitfall-acceptance";
 
@@ -41,11 +42,12 @@ function idle(tick: number): InputFrame {
 }
 
 test("ORBITFALL has three independently playable missions with distinct bosses that cannot leave the arena", () => {
-  assert.deepEqual(definition.enabledFeatures, ["bomb", "graze"]);
+  assert.deepEqual(definition.enabledFeatures, ["bomb", "graze", "boss"]);
   const { content } = definition;
   assert.deepEqual(content.stages.map(({ id }) => id), stages.map(({ stageId }) => stageId));
   for (const [index, stage] of content.stages.entries()) {
     const { boss, arrival } = stages[index]!;
+    assert.deepEqual(stage.boss, { enemy: boss, warningTicks: 120 });
     const encounters = stage.timeline.filter(({ action }) => stages.some((item) => item.boss === action.enemy));
     assert.deepEqual(encounters, [stage.timeline.at(-1)]);
     const { tick, action } = encounters[0]!;

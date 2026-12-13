@@ -107,6 +107,7 @@ const SAMPLE_TITLE_PACKAGE_IMPORT_RULES = Object.freeze([
   // Core を作る entry だけが optional feature を登録する。
   { specifier: "@danmaku-kit/core/features/affinity", allowedImporters: ["main.ts"] },
   { specifier: "@danmaku-kit/core/features/bomb", allowedImporters: ["main.ts"] },
+  { specifier: "@danmaku-kit/core/features/boss", allowedImporters: ["main.ts"] },
   { specifier: "@danmaku-kit/core/features/graze", allowedImporters: ["main.ts"] },
   { specifier: "@danmaku-kit/core/features/pickup", allowedImporters: ["main.ts"] },
   { specifier: "@danmaku-kit/core/features/rank", allowedImporters: ["main.ts"] },

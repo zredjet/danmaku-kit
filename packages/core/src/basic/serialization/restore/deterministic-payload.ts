@@ -4,7 +4,7 @@ import { MAX_PLAYER_SHOT_LIFETIME_TICKS, MAX_STAGE_TIMELINE_STEPS } from "../../
 import type { StageDefinition } from "../../content/types.ts";
 import type { RuntimeEntityState } from "../../entities/runtime-entity.ts";
 import type { LoadedFeature } from "../../extension/feature-module.ts";
-import { restorePatternModifiers } from "./feature-states.ts";
+import { restorePatternHistory, restorePatternModifiers } from "./feature-states.ts";
 import { PATTERN_RUNNER_STATE_VERSION } from "../../patterns/pattern-runner.ts";
 import type { EnemyPatternRunner } from "../../patterns/pattern-runner.ts";
 import { coreError, okResult } from "../../result.ts";
@@ -58,7 +58,7 @@ type ValidatedRestoreEnabledFeatureState = SerializedEnabledFeatureState;
 export type ValidatedRestoreDeterministicPayload = Readonly<{
   maxEnemyBulletSpawns: number;
   activeEntities: readonly RuntimeEntityState[];
-  /** active entity の id と、その id を採番した tick。 */
+  /** active entity と形態履歴に残る消滅済みの敵について、id とその id を採番した tick。 */
   entityAllocationTicks: ReadonlyMap<number, number>;
   enabledFeatureStates: readonly ValidatedRestoreEnabledFeatureState[];
   pendingEvents: readonly CommittedPendingEvent[];
@@ -185,13 +185,18 @@ export function parseRestoreDeterministicPayload(
   if (!enabledFeatureStateContract.ok) {
     return enabledFeatureStateContract;
   }
-  const modifiers = restorePatternModifiers(enabledFeatureStateContract.value, modifierFeature, {
+  const stageContext = {
     definition: content.definition, stage, difficulty: state.difficulty,
     player: content.playersById.get(state.playerId)!, expectedTick: state.expectedTick,
-  });
+  };
+  const modifiers = restorePatternModifiers(enabledFeatureStateContract.value, modifierFeature, stageContext);
   if (!modifiers.ok) {
     return modifiers;
   }
+  const history = restorePatternHistory(
+    enabledFeatureStateContract.value, features.find(({ module }) => module.restorePatternHistory), stageContext,
+  );
+  if (!history.ok) return history;
   const runtimeEntitiesContract = validateRestoreRuntimeEntities(
     state,
     runtimeEntities.value,
@@ -201,6 +206,7 @@ export function parseRestoreDeterministicPayload(
     record.value.timelineCursor,
     featureAllocations,
     modifiers.value,
+    history.value,
   );
   if (!runtimeEntitiesContract.ok) {
     return runtimeEntitiesContract;
@@ -235,6 +241,7 @@ export function validateRestoreStageStatus(
   timelineCursor: number,
   activeEntities: readonly RuntimeEntityState[],
   featuresHoldClear: boolean,
+  featuresForceGameOver: boolean,
 ): CoreResult<null> {
   const player = activeEntities.find((entity) => entity.kind === "player");
   const expected = expectedTick === 0 || !player || player.kind !== "player"
@@ -245,6 +252,7 @@ export function validateRestoreStageStatus(
       timelineLength: stage.timeline.length,
       entities: activeEntities,
       featuresHoldClear,
+      featuresForceGameOver,
     });
   if (stageStatus !== expected) {
     return coreError("state.invalidShape", "state.stageStatus must match the player lives, timeline and enemies of the snapshot");

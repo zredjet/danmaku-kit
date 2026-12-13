@@ -1,4 +1,5 @@
 import type { SpawnModifiers } from "../../shared/pattern-modifiers.ts";
+import type { PatternHistory } from "../../extension/feature-module.ts";
 import type { LoadedContentIndex } from "../../content/content-index.ts";
 import { MAX_ACTIVE_ENEMY_BULLETS } from "../../content/runtime-budgets.ts";
 import type { StageDefinition } from "../../content/types.ts";
@@ -50,7 +51,7 @@ export type ValidatedRestoreRuntimeEntities = Readonly<{
   maxEnemyBulletSpawns: number;
   activeEntities: readonly RuntimeEntityState[];
   patternRunners: readonly EnemyPatternRunner[];
-  /** active entity の id と、その id を採番した tick（自機は stage の開始前の -1）。feature の restore が採番順の検証に使う。 */
+  /** active entity と履歴に残る敵の id、採番した tick（自機は stage の開始前の -1）。 */
   allocationTicks: ReadonlyMap<number, number>;
 }>;
 
@@ -64,8 +65,9 @@ export function validateRestoreRuntimeEntities(
   timelineCursor: number,
   featureAllocations: number,
   modifiers: readonly SpawnModifiers[] | undefined,
+  history: PatternHistory | null,
 ): CoreResult<ValidatedRestoreRuntimeEntities> {
-  const spawnBudget = createRestoreSpawnBudget(stage, timelineCursor, content, state.expectedTick, state.difficulty, modifiers);
+  const spawnBudget = createRestoreSpawnBudget(stage, timelineCursor, content, state.expectedTick, state.difficulty, modifiers, history);
   if (!spawnBudget.ok) {
     return spawnBudget;
   }
@@ -126,7 +128,11 @@ export function validateRestoreRuntimeEntities(
           content.pathsById.get(enemy.value.pathId)?.segments ?? [],
           state.expectedTick,
           {
-            enemySpawnIndex: activeEnemyMatches.at(-1)?.spawnIndex ?? -1,
+            // 履歴に残る敵が消滅していても、それより大きい ID の敵を以前の同じ spawn に割り当てない。
+            enemySpawnIndex: Math.max(
+              activeEnemyMatches.at(-1)?.spawnIndex ?? -1,
+              history && history.entityId < enemy.value.id ? history.spawnIndex : -1,
+            ),
             projectileTick: Math.max(activeEnemyBulletMatches.at(-1)?.tick ?? -1, activePlayerShotMatches.at(-1)?.spawnTick ?? -1),
           },
         );
@@ -170,8 +176,14 @@ export function validateRestoreRuntimeEntities(
   if (playerEntityCount !== 1 || matchingPlayerEntityCount !== 1) {
     return coreError("state.invalidShape", "state.runtimeEntities must contain exactly one player matching playerId");
   }
+  // 消滅済みの敵も履歴から採番時刻と順序が分かる。生存中の entity や runner には含めず、採番の検証にだけ使う。
+  const enemyAllocations = history && history.endTick !== null
+    ? [...activeEnemyMatches, {
+      id: history.entityId, tick: stage.timeline[history.spawnIndex]!.tick, allocationOrder: [history.spawnIndex],
+    }].sort((left, right) => left.id - right.id)
+    : activeEnemyMatches;
   const sameTickOrder = validateRestoreSameTickAllocationOrder(
-    activeEnemyMatches,
+    enemyAllocations,
     activeEnemyBulletMatches,
     activePlayerShotMatches,
   );
@@ -185,6 +197,7 @@ export function validateRestoreRuntimeEntities(
       spawnIndex: activeEnemyMatches[index]!.spawnIndex,
       spawnTick: activeEnemyMatches[index]!.tick,
     })),
+    // 同じ spawn の発射区間は古い順。現在の runner の照合には最後の区間だけを使う。
     new Map(spawnBudget.value.patternFireSources.map((source) => [source.spawnIndex, source])),
     state.expectedTick,
   );
@@ -198,7 +211,7 @@ export function validateRestoreRuntimeEntities(
     patternRunners: patternRunners.value,
     allocationTicks: new Map([
       ...activeEntities.filter((entity) => entity.kind === "player").map((player) => [player.id, -1] as const),
-      ...activeEnemyMatches.map((match) => [match.id, match.tick] as const),
+      ...enemyAllocations.map((match) => [match.id, match.tick] as const),
       ...activeEnemyBulletMatches.map((match) => [match.id, match.tick] as const),
       ...activePlayerShotMatches.map((match) => [match.id, match.spawnTick] as const),
     ]),

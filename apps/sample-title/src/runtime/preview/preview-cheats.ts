@@ -54,12 +54,17 @@ export function applyPreviewCheats(
   if (!stage || (!cheats.invincible && cheats.jumpTick <= 0)) {
     return Object.freeze({ definition, stageId });
   }
+  const { boss, ...base } = stage;
+  const timeline = stage.timeline
+    .filter((step) => step.tick >= cheats.jumpTick)
+    .map((step) => ({ ...step, tick: step.tick - cheats.jumpTick }));
+  // 登場を飛ばしたボスは複製先では対象外。警告区間の途中からなら残り時間だけ使う。
+  const spawn = boss && timeline.find((step) => step.action.enemy === boss.enemy);
   const cheatStage: StageDefinition = {
-    ...stage,
+    ...base,
     id: unusedId(`${stage.id}${PREVIEW_CHEAT_STAGE_SUFFIX}` as StageId, definition.content.stages),
-    timeline: stage.timeline
-      .filter((step) => step.tick >= cheats.jumpTick)
-      .map((step) => ({ ...step, tick: step.tick - cheats.jumpTick })),
+    timeline,
+    ...(boss && spawn ? { boss: { ...boss, warningTicks: Math.min(spawn.tick, boss.warningTicks) } } : {}),
   };
   const content = { ...definition.content, stages: [...definition.content.stages, cheatStage] };
   return Object.freeze({

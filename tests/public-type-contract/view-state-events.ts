@@ -339,6 +339,13 @@ function assertEventExhaustive(value: GameEvent): number {
       return value.affinity.length;
     case "rankChanged":
       return value.rank;
+    case "bossWarning":
+      return value.spawnTick;
+    case "bossAppeared":
+    case "bossPhaseChanged":
+    case "bossDefeated":
+    case "bossEscaped":
+      return value.entityId;
     case "playerGrazed":
       return value.total;
     case "playerShotsSpawnedBatch":

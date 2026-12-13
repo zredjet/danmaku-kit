@@ -1,5 +1,5 @@
 import { KNOWN_ENABLED_FEATURES } from "../content/types.ts";
-import type { Difficulty, EnabledFeature, EnemyId, GameDefinition, PlayerDefinition, StageDefinition } from "../content/types.ts";
+import type { Difficulty, EnabledFeature, EnemyId, GameDefinition, PatternId, PlayerDefinition, StageDefinition } from "../content/types.ts";
 import type { ReadonlyEntityState, RuntimeEntityState } from "../entities/runtime-entity.ts";
 import type { GameEvent } from "../events/game-event.ts";
 import type { PatternModifiers, SpawnModifiers } from "../shared/pattern-modifiers.ts";
@@ -43,6 +43,7 @@ export type FeatureGameEvent = Extract<
   GameEvent,
   | { type: "playerGrazed" | "pickupsSpawnedBatch" | "pickupCollected" | "bombUsed" | "affinitySwitched" | "rankChanged" }
   | { type: "bulletsCleared" | "bulletsAbsorbed" }
+  | { type: "bossWarning" | "bossAppeared" | "bossPhaseChanged" | "bossDefeated" | "bossEscaped" }
   | { type: "scoreChanged"; reason: "pickupCollected" | "bombClear" }
 >;
 
@@ -99,11 +100,22 @@ export type FeatureScoringContext<Content> = FeatureTickContext<Content> & Reado
   clearedBulletCount?: number;
   /** score に `delta`（0 以上の safe integer）を足し、足した後の合計を返す。不正な `delta` は stage session を fatal にする。 */
   addScore(delta: number): number;
+  /** この tick の発射を終えた敵に、次の tick から新しい pattern を割り当てる。 */
+  restartPattern(entityId: number, patternId: PatternId): void;
+}>;
+
+/** 発射元は同一のまま、runner を切り替えた tick と終了 tick を復元の時刻表へ渡す。 */
+export type PatternHistory = Readonly<{
+  spawnIndex: number;
+  entityId: number;
+  changes: readonly Readonly<{ tick: number; pattern: PatternId }>[];
+  endTick: number | null;
+  escaped: boolean;
 }>;
 
 /**
  * restore で feature の state を作るときの文脈。`expectedTick` は snapshot が次に受け付ける tick、`nextEntityId` は snapshot の次に
- * 採番する id、`entityAllocationTicks` は restore した basic の entity の id と、その id を採番した tick（自機は stage の開始前の -1）。
+ * 採番する id、`entityAllocationTicks` は生存中の basic entity と履歴に残る敵の id と、その id を採番した tick（自機は開始前の -1）。
  * feature が同じ tick に採番した id は、その tick の basic の採番の後に来る。
  */
 export type FeatureRestoreContext<Content> = FeatureStageContext<Content> & Readonly<{
@@ -163,6 +175,7 @@ export type FeatureModule<State extends SerializedJsonValue, Content> = Readonly
   /** 出現時に確定する補正。restore は entity と発射時刻の検証前に履歴の形と範囲を検査する。 */
   patternModifiers?(state: State, context: FeatureStageContext<Content>, enemyId: number): PatternModifiers;
   restoreModifiers?(payload: SerializedJsonValue, context: FeatureAllocationContext<Content>): CoreResult<readonly SpawnModifiers[]>;
+  restorePatternHistory?(payload: SerializedJsonValue, context: FeatureAllocationContext<Content>): CoreResult<PatternHistory | null>;
   /** 後続の feature が復元時に必要とする、検証済みの防御履歴。 */
   defenseHistory?(state: State, context: FeatureAllocationContext<Content>): Readonly<{
     protectedLastTick: boolean; bombUses: number; lastBombTick: number | null;
@@ -188,6 +201,8 @@ export type FeatureModule<State extends SerializedJsonValue, Content> = Readonly
    * されるまで待つ）。gameOver は待たない。restore も同じ規則で stage の状態を検証する。
    */
   holdsStageClear?(state: State): boolean;
+  /** ボスの退場など、自機の残機とは別の失敗条件。 */
+  forcesGameOver?(state: State): boolean;
 }>;
 
 /** state と content の型を消した feature module。Core の中ではこの形で持つ。 */
@@ -228,6 +243,7 @@ export function defineFeature<State extends SerializedJsonValue, Content>(module
   }
   for (const name of [
     "maxAllocations", "projectFrameState", "holdsStageClear", "patternModifiers", "restoreModifiers", "defenseHistory",
+    "restorePatternHistory", "forcesGameOver",
   ] as const) {
     if (module[name] !== undefined && typeof module[name] !== "function") {
       throw new TypeError(`Feature module ${name} must be a function: ${module.feature}`);
@@ -297,4 +313,11 @@ export function featuresHoldStageClear(
   features: readonly LoadedFeature[],
 ): boolean {
   return features.some(({ module }, index) => module.holdsStageClear?.(featureStates[index]!.state) ?? false);
+}
+
+export function featuresForceGameOver(
+  featureStates: readonly Readonly<{ state: SerializedJsonValue }>[],
+  features: readonly LoadedFeature[],
+): boolean {
+  return features.some(({ module }, index) => module.forcesGameOver?.(featureStates[index]!.state) ?? false);
 }

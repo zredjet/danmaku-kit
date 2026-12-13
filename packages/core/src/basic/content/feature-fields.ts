@@ -1,4 +1,4 @@
-import type { BulletDefinition, EnabledFeature, EnemyDefinition, FeatureContentRegistry, GameDefinition, PlayerDefinition } from "./types.ts";
+import type { BulletDefinition, EnabledFeature, EnemyDefinition, FeatureContentRegistry, GameDefinition, PlayerDefinition, StageDefinition } from "./types.ts";
 
 /**
  * optional feature が持つ content の field（design 20）。
@@ -18,6 +18,10 @@ export const FEATURE_GAME_FIELDS = Object.freeze({
   defaultAffinityRulesId: "affinity",
   defaultRankRuleId: "rank",
 } as const satisfies Readonly<Partial<Record<keyof GameDefinition, EnabledFeature>>>);
+
+export const FEATURE_STAGE_FIELDS = Object.freeze({
+  boss: "boss",
+} as const satisfies Readonly<Partial<Record<keyof StageDefinition, EnabledFeature>>>);
 
 /** `PlayerDefinition` に feature が足す field と、その feature。 */
 export const FEATURE_PLAYER_FIELDS = Object.freeze({

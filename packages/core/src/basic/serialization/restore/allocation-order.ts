@@ -1,4 +1,5 @@
 import type { SpawnModifiers } from "../../shared/pattern-modifiers.ts";
+import type { PatternHistory } from "../../extension/feature-module.ts";
 import { patternProgramsForDifficulty } from "../../content/content-index.ts";
 import type { LoadedContentIndex } from "../../content/content-index.ts";
 import type { Difficulty, PathSegmentDefinition, StageDefinition } from "../../content/types.ts";
@@ -16,7 +17,7 @@ import { isOutsideEnemyCleanupBounds } from "../../simulation/enemy-path-system.
 import { resolvePathRunnerAt } from "../../simulation/path-runner.ts";
 import {
   countRestorePatternBullets,
-  createRestorePatternFireSource,
+  createRestorePatternFireSources,
   takeRestorePatternBullet,
 } from "./pattern-fires.ts";
 import type { RestorePatternFireSource } from "./pattern-fires.ts";
@@ -77,6 +78,7 @@ export function createRestoreSpawnBudget(
   expectedTick: number,
   difficulty: Difficulty,
   modifiers?: readonly SpawnModifiers[],
+  history?: PatternHistory | null,
 ): CoreResult<RestoreSpawnBudget> {
   const patternPrograms = patternProgramsForDifficulty(content, difficulty);
   const enemySpawnCandidates: RestoreEnemySpawnCandidate[] = [];
@@ -88,8 +90,12 @@ export function createRestoreSpawnBudget(
       continue;
     }
     const modifier = modifiers?.[index];
+    const intervals = history?.spawnIndex === index ? history : null;
+    if (intervals && modifier && modifier.enemyId !== intervals.entityId) {
+      return coreError("state.invalidShape", "Enemy id differs between pattern history and spawn modifiers");
+    }
     enemySpawnCandidates.push({
-      enemyId: modifier?.enemyId,
+      enemyId: modifier?.enemyId ?? intervals?.entityId,
       tick: step.tick,
       allocationOrder: enemySpawnCandidates.length,
       definitionId: step.action.enemy,
@@ -102,15 +108,18 @@ export function createRestoreSpawnBudget(
     if (!pattern) {
       return coreError("state.registryInvalid", "stage timeline references an unknown pattern");
     }
-    const program = patternPrograms.get(pattern.id);
-    if (program) {
-      patternFireSources.push(createRestorePatternFireSource(
-        { spawnIndex: enemySpawnCandidates.length - 1, spawnTick: step.tick, spawnPosition: step.action.position },
-        program,
+    if (patternPrograms.has(pattern.id) || intervals) {
+      const sources = createRestorePatternFireSources(
+        { spawnIndex: index, spawnTick: step.tick, spawnPosition: step.action.position },
+        pattern.id,
+        patternPrograms,
         content.pathsById.get(step.action.path)?.segments ?? [],
         expectedTick,
         modifier,
-      ));
+        intervals,
+      );
+      if (!sources.ok) return sources;
+      patternFireSources.push(...sources.value);
     }
     if (pattern.fireOnSpawn) {
       const position = resolveEnemyBulletSpawnPosition(

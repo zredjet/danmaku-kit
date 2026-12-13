@@ -1,5 +1,5 @@
 import type { LoadedContentIndex } from "../../content/content-index.ts";
-import { featuresHoldStageClear } from "../../extension/feature-module.ts";
+import { featuresForceGameOver, featuresHoldStageClear } from "../../extension/feature-module.ts";
 import type { AnyFeatureModule, LoadedFeature } from "../../extension/feature-module.ts";
 import { coreError, okResult } from "../../result.ts";
 import type { CoreResult } from "../../result.ts";
@@ -144,6 +144,7 @@ export function restoreStageState(
     payload.value.timelineCursor,
     payload.value.activeEntities,
     featuresHoldStageClear(featureStates.value, features),
+    featuresForceGameOver(featureStates.value, features),
   );
   if (!stageStatus.ok) {
     return stageStatus;

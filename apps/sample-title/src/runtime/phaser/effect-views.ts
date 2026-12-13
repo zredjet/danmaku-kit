@@ -68,6 +68,7 @@ export class EffectViews {
     } else {
       this.#jet?.image.setVisible(false);
     }
+    const boss = events.find((event) => event.type === "bossDefeated");
     const sparks: GameEvent[] = [];
     for (const event of events) {
       if (event.type === "bombUsed" && player) this.#spawn(definitionAssets.get(event.bombId), player.position);
@@ -76,7 +77,8 @@ export class EffectViews {
       if (event.entityKind === "playerShot") {
         this.#spawn("fx.hit", event.position);
       } else {
-        if (!this.#spawn("fx.burst", event.position)) sparks.push(event);
+        const bossDefeated = boss?.entityId === event.entityId && sheets.has("fx.boss");
+        if (!this.#spawn(bossDefeated ? "fx.boss" : "fx.burst", event.position)) sparks.push(event);
       }
     }
     return sparks;

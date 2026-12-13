@@ -66,7 +66,7 @@ export class Display {
       find("#sector").textContent = "0" + (flight.index + 1);
       find("#region").innerHTML = flight.sector.title + "<br>" + flight.sector.name;
       [...find("#track").children].forEach((el, i) => el.classList.toggle("lit", i <= flight.index));
-      find("#boss b").textContent = flight.sector.boss.slice(6).toUpperCase();
+      find("#boss b").textContent = flight.boss.enemy.slice(6).toUpperCase();
       if (screen === "result" && flight.route === "campaign" && flight.score > this.#best) {
         this.#best = flight.score;
         try { localStorage.setItem("orbitfall.best", String(this.#best)); } catch { /* 一時記録 */ }
@@ -123,13 +123,13 @@ export class Display {
     this.#stock(this.#bombs, state?.features?.bombCount ?? 2);
     this.#health.hidden = !flight.bossHp;
     if (flight.bossHp) this.#bar.style.transform = "scaleX(" + flight.bossHp / flight.bossMax + ")";
-    const remaining = flight.bossTick - flight.tick;
-    const warning = remaining > 0 && remaining <= 120;
+    const remaining = flight.bossTick - (flight.frame?.tick ?? -1);
+    const warning = remaining > 0 && remaining <= flight.boss.warningTicks;
     this.#notice.hidden = !warning && flight.tick >= 80;
     if (!this.#notice.hidden) {
       this.#notice.classList.toggle("alert", warning);
       setText(find("#notice small"), warning ? "WARNING" : "STAGE 0" + (flight.index + 1));
-      setText(find("#notice strong"), warning ? flight.sector.boss.slice(6).toUpperCase() : flight.sector.title);
+      setText(find("#notice strong"), warning ? flight.boss.enemy.slice(6).toUpperCase() : flight.sector.title);
       this.#notice.style.opacity = String(warning ? Math.min(1, remaining / 20) : Math.min(1, (80 - flight.tick) / 24));
     }
   }

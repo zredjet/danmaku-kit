@@ -151,7 +151,7 @@ export type SerializedGameState = Readonly<{
    *
    * Phase 1B-5 の basic core restore は loaded content の `enabledFeatures` と完全一致を要求する。
    * 現行 basic content では `[]` のみが有効である。feature module 導入後も、重複を拒否し、
-   * `["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring"]` の canonical order に従う。
+   * `["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring", "boss"]` の canonical order に従う。
    */
   enabledFeatures: ReadonlyArray<EnabledFeature>;
   stageId: StageId;

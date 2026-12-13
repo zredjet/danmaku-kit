@@ -1,6 +1,7 @@
 import { createDanmakuCore } from "@danmaku-kit/core";
 import { affinityFeature } from "@danmaku-kit/core/features/affinity";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { pickupFeature } from "@danmaku-kit/core/features/pickup";
 import { rankFeature } from "@danmaku-kit/core/features/rank";
@@ -40,7 +41,7 @@ const viewport = fitStageToViewport({ container: parent, stageRoot });
 const initialLayout = viewport.layout();
 
 // sample content が使う feature を登録する（`config/game-definition.yaml` の `enabledFeatures`）。
-const core = createDanmakuCore({ features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature] });
+const core = createDanmakuCore({ features: [bombFeature, grazeFeature, affinityFeature, rankFeature, pickupFeature, bossFeature] });
 const loaded = core.load(gameDefinition);
 if (!loaded.ok) {
   // content plugin が同じ Core で検証済みのため、ここで失敗するのは Core と content の組み合わせ自体の不整合だけになる。

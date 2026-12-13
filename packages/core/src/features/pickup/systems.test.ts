@@ -35,6 +35,7 @@ function tickContext(defeated: number, position: Readonly<{ x: number; y: number
       return okResult(ids);
     },
     addScore: (delta) => delta,
+    restartPattern: () => assert.fail("pickup cannot change the enemy pattern"),
     emitEvent: (event) => events.push(event),
   };
   return { context, events, allocated };

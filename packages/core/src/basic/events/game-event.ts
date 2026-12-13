@@ -97,6 +97,11 @@ export type GameEvent =
   | Readonly<{ type: "bulletsAbsorbed"; tick: number; bulletIds: readonly [EntityId, ...EntityId[]] }>
   | Readonly<{ type: "affinitySwitched"; tick: number; affinity: string }>
   | Readonly<{ type: "rankChanged"; tick: number; rank: number }>
+  | Readonly<{ type: "bossWarning"; tick: number; enemyId: EnemyId; spawnTick: number }>
+  | Readonly<{ type: "bossAppeared"; tick: number; enemyId: EnemyId; entityId: EntityId; phaseId: string | null }>
+  | Readonly<{ type: "bossPhaseChanged"; tick: number; enemyId: EnemyId; entityId: EntityId; phaseId: string }>
+  | Readonly<{ type: "bossDefeated"; tick: number; enemyId: EnemyId; entityId: EntityId }>
+  | Readonly<{ type: "bossEscaped"; tick: number; enemyId: EnemyId; entityId: EntityId }>
   | Readonly<{ type: "scoreChanged"; reason: "bombClear"; tick: number; delta: number; total: number }>
   | Readonly<{
     /** 被弾判定の直前に、かすめた敵弾を id 昇順でまとめて通知する。 */

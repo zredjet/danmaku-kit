@@ -1,4 +1,4 @@
-import type { PickupId } from "../content/types.ts";
+import type { EnemyId, PickupId } from "../content/types.ts";
 import type { EntityId } from "../simulation/entity.ts";
 
 /**
@@ -22,5 +22,12 @@ export type ReadonlyFeatureFrameState = Readonly<{
   affinity?: string;
   affinityCooldownTicksRemaining?: number;
   rank?: number;
+  boss?: Readonly<{
+    enemyId: EnemyId;
+    spawnTick: number;
+    entityId: EntityId | null;
+    phaseId: string | null;
+    status: "pending" | "active" | "defeated" | "escaped";
+  }>;
   pickups?: readonly ReadonlyPickupState[];
 }>;

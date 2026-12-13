@@ -187,7 +187,7 @@ test("rejects unsupported schema versions", () => {
 });
 
 test("rejects optional feature usage in the basic core", () => {
-  for (const feature of ["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring"]) {
+  for (const feature of ["bomb", "graze", "affinity", "rank", "pickup", "advancedScoring", "boss"]) {
     const loaded = loadUnknown({
       ...createMinimumDefinition(),
       enabledFeatures: [feature],

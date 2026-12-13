@@ -31,6 +31,8 @@ export type {
   BombDefinition,
   BombEffect,
   BombId,
+  BossDefinition,
+  BossPhaseDefinition,
   BulletDefinition,
   BulletId,
   ContentRegistry,

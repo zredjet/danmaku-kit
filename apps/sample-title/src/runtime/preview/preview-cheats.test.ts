@@ -35,6 +35,26 @@ test("lists the ticks a stage can jump to and snaps other ticks to the spawn at 
   assert.equal(snapStageJumpTick(stage!, Number.MAX_SAFE_INTEGER), ticks.at(-1));
 });
 
+test("shortens the warning or omits a skipped boss in a jumped stage only", async () => {
+  const definition = await loadSampleTitleDefinition();
+  const stage = definition.content.stages[0]!;
+  const first = stage.timeline[0]!;
+  const other = stage.timeline.find((step) => step.action.enemy !== first.action.enemy)!;
+  const boss = { enemy: first.action.enemy, warningTicks: 60 };
+  const withBoss: GameDefinition = {
+    ...definition,
+    enabledFeatures: [...definition.enabledFeatures, "boss"],
+    content: { ...definition.content, stages: [{ ...stage, boss, timeline: [first, other] }] },
+  };
+  for (const jumpTick of [first.tick - 10, first.tick, other.tick]) {
+    const jumped = applyPreviewCheats(withBoss, stage.id, { invincible: false, jumpTick });
+    assert.deepEqual(jumped.definition.content.stages.at(-1)?.boss,
+      jumpTick > first.tick ? undefined : { ...boss, warningTicks: first.tick - jumpTick });
+    assert.equal(jumped.definition.content.stages[0]?.boss?.warningTicks, 60);
+    load(jumped.definition);
+  }
+});
+
 test("leaves the definition alone without cheats", async () => {
   const definition = await loadSampleTitleDefinition();
 

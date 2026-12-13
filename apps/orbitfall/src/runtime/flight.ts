@@ -1,14 +1,14 @@
 import type {
-  CoreResult, GameDefinition, GameFrame, InputFrame, LoadedGame, ReplaySession, StageSession,
+  BossDefinition, CoreResult, GameDefinition, GameFrame, InputFrame, LoadedGame, ReplaySession, StageSession,
 } from "@danmaku-kit/core";
 import { recordInput } from "../../../sample-title/src/runtime/input/record-input.ts";
 import { Campaign, type Route } from "../../../sample-title/src/runtime/lifecycle/campaign.ts";
 import { stageRecording } from "../../../sample-title/src/runtime/lifecycle/replay.ts";
 
 export const sectors = [
-  { id: "stage.01_orbit", art: "orbit", name: "衛星軌道", title: "LOW ORBIT", boss: "enemy.warden", color: "#62faff" },
-  { id: "stage.02_reentry", art: "reentry", name: "地球降下", title: "REENTRY", boss: "enemy.seraph", color: "#ff986a" },
-  { id: "stage.03_core", art: "facility", name: "地下炉心施設", title: "REACTOR", boss: "enemy.citadel", color: "#72ffb4" },
+  { id: "stage.01_orbit", art: "orbit", name: "衛星軌道", title: "LOW ORBIT", color: "#62faff" },
+  { id: "stage.02_reentry", art: "reentry", name: "地球降下", title: "REENTRY", color: "#ff986a" },
+  { id: "stage.03_core", art: "facility", name: "地下炉心施設", title: "REACTOR", color: "#72ffb4" },
 ] as const;
 export type Sector = typeof sectors[number];
 const stageIds = sectors.map((sector) => sector.id);
@@ -21,6 +21,7 @@ export function unwrap<T>(result: CoreResult<T>): T {
 /** 1 面 = 1 Core session。スコアを確定するのは、クリア後に次の面へ進むときだけ。 */
 export class Flight {
   readonly sector: Sector;
+  readonly boss: BossDefinition;
   readonly bossTick: number;
   readonly bossMax: number;
   readonly #game: LoadedGame;
@@ -30,7 +31,6 @@ export class Flight {
   readonly #record: InputFrame[] = [];
   readonly #progress: Campaign;
   #playback?: { session: ReplaySession; inputs: readonly InputFrame[] };
-  #bossId?: number;
   frame?: GameFrame;
   bossHp = 0;
   focus = false;
@@ -44,8 +44,10 @@ export class Flight {
     this.sector = sectors[this.index]!;
     if (this.sector?.id !== this.#progress.stageId) throw new Error("unknown ORBITFALL stage");
     const stage = definition.content.stages.find((s) => s.id === this.sector.id)!;
-    this.bossTick = stage.timeline.find((step) => step.action.enemy === this.sector.boss)!.tick;
-    this.bossMax = definition.content.enemies.find((e) => e.id === this.sector.boss)!.hp;
+    if (!stage.boss) throw new Error("ORBITFALL requires a boss in " + stage.id);
+    this.boss = stage.boss;
+    this.bossTick = stage.timeline.find((step) => step.action.enemy === this.boss.enemy)!.tick;
+    this.bossMax = definition.content.enemies.find((e) => e.id === this.boss.enemy)!.hp;
     this.#seed = "orbitfall/" + stage.id;
     this.#session = unwrap(game.startStage({ stageId: stage.id, difficulty: "normal", seed: this.#seed }));
   }
@@ -88,12 +90,12 @@ export class Flight {
     this.tick++;
     for (const event of frame.events) {
       if (event.type === "entityDestroyed" && event.entityKind === "enemy") this.kills++;
-      if (event.type === "entitySpawned" && event.definitionId === this.sector.boss) this.#bossId = event.entityId;
     }
-    if (this.#bossId !== undefined) {
-      const boss = frame.state.entities.find((e) => e.id === this.#bossId);
-      this.bossHp = boss?.kind === "enemy" ? boss.hp ?? this.bossMax : 0;
-    }
+    const encounter = frame.state.features?.boss;
+    const boss = encounter?.status === "active"
+      ? frame.state.entities.find((e) => e.id === encounter.entityId)
+      : undefined;
+    this.bossHp = boss?.kind === "enemy" ? boss.hp ?? this.bossMax : 0;
     return frame;
   }
 }

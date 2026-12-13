@@ -38,9 +38,30 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 
 - pattern は `steps` の代わりに、spawn した tick に 1 度だけ撃つ `fireOnSpawn`（`bullet`、`offset`、`velocity`）でも書ける。
 - `fire` の `origin` は発射元で、今は敵の位置（`self`）だけを取る。
+- 面の `boss` は、登場予告と撃破条件、任意の HP 別の攻撃を指定する。設定方法は下の「ボスの設定」を参照。
 - asset manifest の entry は `required: false` と `fallback`（別の asset の key）で、読めなかったときの代わりを決められる。
 
 sample title の content（`apps/sample-title/content/`）は、これらを組み合わせて遊べる長さにした例になる。
+
+## ボスの設定
+
+自分のホストで `@danmaku-kit/core/features/boss` の `bossFeature` を Core に登録し、game-definition の `enabledFeatures` に `boss` を追加する。ボスを置く面だけ、stage の `timeline` と同じ階層に `boss` を書く。ボス専用の directory は不要。
+
+たとえば [stage.example](content/stages/example.yaml) なら、`enemy.example` の登場を tick 60 の 1 回だけにするため tick 120 の項目を削除し、次の設定を追加する。
+
+```yaml
+boss:
+  enemy: enemy.example
+  warningTicks: 60
+  phases:
+    - { id: opening, hpTo: 5, pattern: pattern.example_aimed }
+    - { id: final, hpTo: 0, pattern: pattern.example_ring }
+```
+
+- `enemy` はこの面の timeline に 1 度だけ出す。別の面では通常の敵としても使える。`warningTicks` は予告から登場までの tick 数で、0 以上、登場 tick 以下の整数。例では tick 0 に予告が出る。0 を指定すると予告を省く。
+- `phases` を省くと登場時の pattern を使い続ける。指定する場合は 1〜64 形態とし、各 `id` に重複しない空白以外の文字を含む名前を付ける。全形態で `steps` のある pattern を使い、先頭は登場時と同じものにする。
+- `hpTo` は各形態の HP の下限。初期 HP より小さい値から順に下げ、最後を 0 にする。例では HP 10 で登場し、5 以下になると次の tick から 2 番目の pattern を先頭から実行する。発射済みの弾は残る。同じ tick に複数の境界を越えても最後の HP に応じた形態へ 1 度だけ切り替わる。撃破したときは切り替えない。
+- ボスを撃破し、通常のクリア条件も満たすとその面をクリアする。ボスが生きたまま画面外で path を終えて退場するとゲームオーバーになる。この例の退場をなくすには [path.example_dive](content/paths/example_dive.yaml) の末尾の下降区間を削り、画面内で停止させる。
 
 ## 連番のエフェクト
 

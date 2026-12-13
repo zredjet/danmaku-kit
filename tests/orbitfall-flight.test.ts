@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { createDanmakuCore, type InputFrame, type LoadedGame } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
+import { bossFeature } from "@danmaku-kit/core/features/boss";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 import { Effects } from "../apps/orbitfall/src/runtime/effects.ts";
@@ -18,7 +19,7 @@ const pack = await loadValidatedGameDefinition({
 assert.ok(pack.ok, JSON.stringify(pack.runResult.output));
 const { definition } = pack;
 const sheets = resolveEffectSheets(pack.assetManifest);
-const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature] }).load(definition));
+const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature, bossFeature] }).load(definition));
 const shotDamage = definition.content.playerShots[0]!.damage;
 const bombDamage = definition.content.features!.bombs![0]!.effects.find((effect) => effect.type === "damageEnemies")!.damage;
 
@@ -117,7 +118,10 @@ function clear(flight: Flight) {
     if (tick === flight.bossTick) {
       expectedHp = flight.bossMax;
       assert.ok(expectedHp > 0);
-      assert.ok(frame.events.some((event) => event.type === "entitySpawned" && event.definitionId === flight.sector.boss));
+      const appeared = frame.events.find((event) => event.type === "bossAppeared");
+      assert.equal(appeared?.enemyId, flight.boss.enemy);
+      assert.equal(appeared?.entityId, frame.state.features?.boss?.entityId);
+      assert.equal(frame.state.features?.boss?.status, "active");
     }
     for (const event of frame.events) {
       if (event.type === "entityDestroyed") {
@@ -139,6 +143,8 @@ function clear(flight: Flight) {
     assert.equal(flight.bossHp, Math.max(0, expectedHp), `HP at ${flight.sector.id} / ${tick}`);
     if (flight.bossHp > 0 && flight.bossHp < flight.bossMax) bossDamaged = true;
     if (flight.cleared) {
+      assert.equal(frame.state.features?.boss?.status, "defeated");
+      assert.ok(frame.events.some((event) => event.type === "bossDefeated"));
       assert.equal(flight.bossHp, 0);
       const event = frame.events.find((e) => e.type === "entityDestroyed" && e.entityKind === "enemy");
       assert.ok(event?.type === "entityDestroyed" && event.entityKind === "enemy");

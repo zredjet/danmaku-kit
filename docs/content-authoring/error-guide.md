@@ -130,6 +130,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 - ボムを有効にしたら全自機に `bomb.definition` を指定する。所持しない場合は `null` にする。`inventory.initialBombs` は 0 以上、`cost` は 1 以上で、いずれも `maxBombs` 以下の整数にする。`invincibleTicks` は 1 以上の整数、補充は `refill.type: none` を指定する。弾消しの `scorePerBullet` は同時に 2,000 発を消しても安全な整数の範囲に収まるよう、0 以上 4,503,599,627,370 以下の整数にする。
 - 属性を有効にしたら `defaultAffinityRulesId` を選び、規則の `values` と自機の `availableAffinities` に `none` 以外の異なる 2 種を指定する。属性名は空白以外の文字を含み、UTF-8 で 8,192 バイト以内にする。`initialAffinity` はそのどちらかにする。敵と敵弾には `none` も使える。`cooldownTicks` は 1 以上の整数にする。
 - rank を有効にしたら `defaultRankRuleId` を選び、規則を `0.1 <= min <= initial <= max <= 10`、`enabled: true`、`appliesTo.enemyHp: false` にする。
+- `content.stages[<index>].boss.warningTicks` は 0 以上、登場 tick 以下の整数にする。各形態の `id` は空白以外の文字を含む文字列、`hpTo` は非負の有限数にする。
 - schema path: message の field（`content.enemies[0].hp`、`content.players[<index>].graze`、`content.features.bombs[<index>].effects[<index>].type`、`content.features.affinities[<index>].values`、`content.features.rankRules[<index>].initial` など）
 
 ### `definition.unknownField`
@@ -145,6 +146,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 - 原因: 形は正しいが、組み合わせの条件を満たさない。pattern の `loop` の戻り先から `loop` までに `wait` がない（同じ tick で無限に回る）、`repeat` を展開した命令の数が上限を超える、1 tick に撃つ弾の数が敵弾の active 上限を超える（difficulty ごとに数え、超えた difficulty が message に出る）、stage の同じ tick に出る敵が spawn の tick に撃つ弾や実行する命令の合計が上限を超える（spawn の tick の run は敵が倒される前に必ず実行されるため。schema path は `content.stages[<index>].timeline`）、`fireOnSpawn` の位置が有限にならない、など。
 - 直し方: `loop` の範囲に `wait` を入れる、`repeat` の `count` や 1 回の `fire` の弾数（`fan` / `radial` の `count` と `stream` の `count` の積）を減らす。同じ tick に出す敵の合計なら、spawn の tick をずらすか、最初の発射の前に `wait` を置く。
 - ボムは同じ `type` の効果を複数指定しない。自機の `availableAffinities` は選択した規則の `values` に合わせ、`initialAffinity` を含める。
+- `content.stages[<index>].boss.enemy` はその面で 1 回だけ登場させる。`boss.phases` は省略するか、異なる `id` の 1〜64 形態を指定する。`hpTo` は初期 HP から毎回小さくし、最後を 0 にする。全形態の `pattern` は `steps` を使い、最初の形態は timeline と同じ pattern を選ぶ。難易度ごとの発射上限は途中の形態にも適用される。
 - schema path: message の field（`content.patterns[0].steps`、`content.features.bombs[<index>].effects[<index>].type`、`content.players[<index>].availableAffinities[<index>]` など）
 
 ### `id.invalidNamespace`
@@ -229,9 +231,9 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `enemy.notFound`
 
 - 重要度: error
-- 原因: stage の spawn の `enemy` が、ない enemy を指している。
+- 原因: stage の spawn またはボスの `enemy` が、ない enemy を指している。
 - 直し方: `enemies/` に enemy を足すか、id の綴りを直す。
-- schema path: `content.stages[<index>].timeline[<index>].action.enemy`
+- schema path: `content.stages[<index>].timeline[<index>].action.enemy`、`content.stages[<index>].boss.enemy`
 
 ### `path.notFound`
 
@@ -243,9 +245,9 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `pattern.notFound`
 
 - 重要度: error
-- 原因: stage の spawn の `pattern` が、ない pattern を指している。
+- 原因: stage の spawn またはボスの形態の `pattern` が、ない pattern を指している。
 - 直し方: `patterns/` に pattern を足すか、id の綴りを直す。
-- schema path: `content.stages[<index>].timeline[<index>].action.pattern`
+- schema path: `content.stages[<index>].timeline[<index>].action.pattern`、`content.stages[<index>].boss.phases[<index>].pattern`
 
 ### `pickup.notFound`
 
@@ -281,7 +283,7 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 
 - 重要度: error
 - 原因: `enabledFeatures` に Core の知らない feature の名前がある。
-- 直し方: 綴りを直す。Core が知る名前は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`advancedScoring` で、`advancedScoring` は予約した名前（`feature.unsupported` になる）。
+- 直し方: 綴りを直す。Core が知る名前は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`advancedScoring`、`boss` で、`advancedScoring` は予約した名前（`feature.unsupported` になる）。
 - schema path: `enabledFeatures`
 
 ### `feature.duplicate`
@@ -294,14 +296,14 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 ### `feature.unsupported`
 
 - 重要度: error
-- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。validate-content は `bomb`、`graze`、`affinity`、`rank`、`pickup` を登録している。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
+- 原因: `enabledFeatures` の feature の module が、Core に登録されていない。validate-content は `bomb`、`graze`、`affinity`、`rank`、`pickup`、`boss` を登録している。自分で Core を作る runtime では、`createDanmakuCore({ features })` に module を渡し忘れた場合も出る。
 - 直し方: module のない feature は `enabledFeatures` から外す。利用する機能の module を sample title の `src/main.ts` と同じように runtime で登録する。
 - schema path: `enabledFeatures`
 
 ### `feature.disabled`
 
 - 重要度: error
-- 原因: `enabledFeatures` にない feature の field を使った。自機の `graze` には `graze`、敵の `drops` には `pickup`、自機の `bomb` と rank 規則の `modifiers.bombUse` には `bomb` が必要になる。属性を無効にしたときも、敵と敵弾の `affinity: none` は使える。
+- 原因: `enabledFeatures` にない feature の field を使った。自機の `graze` には `graze`、敵の `drops` には `pickup`、自機の `bomb` と rank 規則の `modifiers.bombUse` には `bomb`、`content.stages[<index>].boss` には `boss` が必要になる。属性を無効にしたときも、敵と敵弾の `affinity: none` は使える。
 - 直し方: feature を `enabledFeatures` に入れるか、field を消す。
 - schema path: feature の field（`defaultAffinityRulesId`、`defaultRankRuleId`、`content.players[<index>].graze`、`content.enemies[<index>].drops`、`content.features.rankRules[<index>].modifiers.bombUse` など）
 
@@ -433,6 +435,7 @@ content を直すより、Core を呼ぶ側（runtime、tool、test）の引数�
 
 - 重要度: error
 - 原因: state の形か値が不正、または spawn から到達できない値（位置、残り時間、entity の組み合わせなど）。
+- ボスがいる場合は登場する個体の ID、HP と形態の対応、形態の切替順、発射済みの弾や退場時刻と履歴の整合も確認する。
 - 直し方: `serialize()` の結果をそのまま渡す。手で作った state は serialize の形と到達可能性の条件に合わせる。
 
 ### `state.registryInvalid`
