@@ -6,8 +6,8 @@ import {
   compareReplayCompatibility,
   toReplayCompatibilitySnapshot,
   validateReplayMetadataForComparison,
-} from "./replay-metadata.ts";
-import type { ReplayComparisonDiagnostic, ReplayCompatibilitySnapshot } from "./replay-metadata.ts";
+} from "../replay/compatibility.ts";
+import type { ReplayComparisonDiagnostic, ReplayCompatibilitySnapshot } from "../replay/compatibility.ts";
 import type { ReplayDivergenceSide, ReplayTrace, ReplayTraceCheckpoint } from "./replay-trace.ts";
 
 const MISSING_SIDE: ReplayDivergenceSide = Object.freeze({ status: "missing", inputFrame: null });

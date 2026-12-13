@@ -6,8 +6,8 @@ import {
   compareReplayCompatibility,
   toReplayCompatibilitySnapshot,
   validateReplayMetadataForComparison,
-} from "./replay-metadata.ts";
-import type { ReplayMetadataValidationResult, ValidatedReplayCompatibilityMetadata } from "./replay-metadata.ts";
+} from "../replay/compatibility.ts";
+import type { ReplayMetadataValidationResult, ValidatedReplayCompatibilityMetadata } from "../replay/compatibility.ts";
 
 const validMetadata: ReplayMetadata = Object.freeze({
   coreVersion: "1.2.3-rc.1+build.5",

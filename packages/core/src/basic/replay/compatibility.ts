@@ -1,7 +1,7 @@
 import { isNamespacedId } from "../content/identifier.ts";
 import { KNOWN_ENABLED_FEATURES, isKnownDifficulty } from "../content/types.ts";
 import type { Difficulty, EnabledFeature, PlayerId, StageId } from "../content/types.ts";
-import type { ReplayMetadata } from "../replay/metadata.ts";
+import type { ReplayMetadata } from "./metadata.ts";
 import { asRecord, hasOnlyKeys } from "../shared/guards.ts";
 import { deepFreezePlainData } from "../shared/immutable.ts";
 

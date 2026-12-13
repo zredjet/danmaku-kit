@@ -457,6 +457,29 @@ content を直すより、Core を呼ぶ側（runtime、tool、test）の引数�
 - 原因: state の `prngState` を乱数が受け付けない。
 - 直し方: `serialize()` の結果の `prngState` を書き換えずに渡す。
 
+## リプレイの互換性
+
+### `replay.metadataInvalid`
+
+- 重要度: error
+- 原因: 記録の項目が過不足しているか、バージョン、開始条件、機能の並びが不正。
+- 直し方: 再生記録の形式に合わせ、Core のバージョンは SemVer、機能の順序は `serialize()` の値を使う。
+- schema path: `ReplayMetadata`
+
+### `replay.incompatible`
+
+- 重要度: error
+- 原因: Core のメジャーバージョン、schema、content、入力形式、有効な機能のどれかが記録時と異なる。
+- 直し方: 記録に対応する Core と content を読み込んで再生する。
+- schema path: `ReplayMetadata`
+
+### `replay.coreVersionMismatch`
+
+- 重要度: warning
+- 原因: Core のメジャーバージョンは同じだが、バージョン全体は一致しない。
+- 直し方: 再生は続行できる。挙動が異なる場合は記録時と同じ Core を使う。
+- schema path: `ReplayMetadata.coreVersion`
+
 ## tool error（validate-content）
 
 validation を最後まで行えなかった。content の誤りではなく、呼び出し方か環境の問題。CLI の exit code は 2。

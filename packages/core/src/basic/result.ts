@@ -33,6 +33,8 @@ export type CoreErrorCode =
   | "player.notFound"
   | "playerShot.notFound"
   | "prng.invalidState"
+  | "replay.metadataInvalid"
+  | "replay.incompatible"
   | "schema.unsupportedVersion"
   | "state.contentMismatch"
   | "state.coreVersionMismatch"
