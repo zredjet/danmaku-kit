@@ -15,12 +15,24 @@ export const RUNTIME_BUILTIN_ASSET_TYPES: Readonly<Record<string, AssetType>> = 
   "runtime.audio.silence": "audio",
 });
 
+/** 余白なしの等間隔 PNG。寸法と左上からの基準点は 1 コマ内の px で表す。 */
+export type EffectSheet = Readonly<{
+  width: number;
+  height: number;
+  columns: number;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  anchor: Readonly<{ x: number; y: number }>;
+}>;
+
 /** 検証済みの manifest entry。`path` は base URL からの相対 path。 */
 export type AssetManifestEntry = Readonly<{
   type: AssetType;
   path: string;
   required: boolean;
   usage: AssetUsage;
+  sheet?: EffectSheet;
   fallback?: string;
   license?: string;
   author?: string;
@@ -34,7 +46,8 @@ export type AssetManifest = Readonly<{
 }>;
 
 const MANIFEST_KEYS = Object.freeze(["version", "assets"]);
-const ENTRY_KEYS = Object.freeze(["type", "path", "required", "usage", "fallback", "license", "author", "source"]);
+const ENTRY_KEYS = Object.freeze(["type", "path", "required", "usage", "sheet", "fallback", "license", "author", "source"]);
+const SHEET_KEYS = Object.freeze(["width", "height", "columns", "frames", "fps", "loop", "anchor"]);
 const RUNTIME_KEY_PREFIX = "runtime.";
 
 type ManifestDiagnostics = {
@@ -45,7 +58,7 @@ type ManifestDiagnostics = {
 /**
  * asset manifest の root と各 entry を検証する（design 17）。
  *
- * entry は `type`、`path`、`required`、`usage` を必須とし、`fallback`、`license`、`author`、`source` を任意 field とする。
+ * entry は `type`、`path`、`required`、`usage` を必須とし、PNG の effect では任意の `sheet` で連番を指定できる。
  * `path` は base URL と合成する相対 path に限り、`fallback` は `required: false` の entry から、同じ type の manifest key か
  * `runtime.` の built-in asset だけを参照でき、fallback の連鎖は循環してはならない。`runtime.` の key は built-in 用に予約する。
  */
@@ -93,8 +106,12 @@ export function toAssetManifest(value: unknown): AssetManifest {
     version: 1,
     assets: Object.freeze(Object.fromEntries(Object.entries(assets).map(([key, entryValue]) => {
       const entry = asPlainRecord(entryValue)!;
-      return [key, Object.freeze(Object.fromEntries(ENTRY_KEYS.filter((field) => entry[field] !== undefined)
-        .map((field) => [field, entry[field]]))) as AssetManifestEntry];
+      const fields = Object.fromEntries(ENTRY_KEYS.filter((field) => entry[field] !== undefined).map((field) => [field, entry[field]]));
+      if (entry.sheet !== undefined) {
+        const sheet = entry.sheet as EffectSheet;
+        fields.sheet = Object.freeze({ ...sheet, anchor: Object.freeze({ ...sheet.anchor }) });
+      }
+      return [key, Object.freeze(fields) as AssetManifestEntry];
     }))),
   });
 }
@@ -147,6 +164,74 @@ function validateAssetManifestEntry(
   }
   if (entry.fallback !== undefined) {
     validateAssetFallback(context, assets, key, entry);
+  }
+  if (entry.sheet !== undefined) {
+    validateEffectSheet(context, key, entry);
+  }
+}
+
+/** 画像ファイルは Vite 側で照合する。ここでは manifest のみで確かめられる範囲を検証する。 */
+function validateEffectSheet(context: ManifestDiagnostics, key: string, entry: Readonly<Record<string, unknown>>): void {
+  function invalid(field: string, message: string, code: OwnSchemaDiagnosticCode = "assetManifest.invalidShape"): void {
+    const parts = field ? field.split(".") : [];
+    const path = entryPath(key, ["sheet", ...parts].join("."));
+    report(context, ["assets", key, "sheet", ...parts], code, message, path, key);
+  }
+
+  if (entry.type !== "effect" || typeof entry.path !== "string" || !entry.path.toLowerCase().endsWith(".png")) {
+    invalid("", "sheet requires an effect asset with a PNG path");
+    return;
+  }
+  const sheet = asPlainRecord(entry.sheet);
+  if (!sheet) {
+    invalid("", "effect sheet must be an object");
+    return;
+  }
+  for (const field of Object.keys(sheet)) {
+    if (!SHEET_KEYS.includes(field)) {
+      invalid(field, `Unknown field at effect sheet.${field}`, "assetManifest.unknownField");
+    }
+  }
+  const positive = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+  for (const field of ["width", "height", "columns", "frames"] as const) {
+    if (!positive(sheet[field])) {
+      invalid(field, `effect sheet ${field} must be a positive safe integer`);
+    }
+  }
+  const { width, height, columns, frames } = sheet;
+  if (positive(columns) && positive(frames)) {
+    if (columns > frames) {
+      invalid("columns", "effect sheet columns must not exceed frames");
+    }
+    // PNG の IHDR に表せる寸法は 1〜2^31−1。最終行には空きコマを許す。
+    if (positive(width) && width * columns > 0x7fff_ffff) {
+      invalid("width", "effect sheet width times columns exceeds the PNG width limit");
+    }
+    if (positive(height) && height * Math.ceil(frames / columns) > 0x7fff_ffff) {
+      invalid("height", "effect sheet height times rows exceeds the PNG height limit");
+    }
+  }
+  if (!positive(sheet.fps) || sheet.fps > 60) {
+    invalid("fps", "effect sheet fps must be an integer from 1 to 60");
+  }
+  if (typeof sheet.loop !== "boolean") {
+    invalid("loop", "effect sheet loop must be a boolean");
+  }
+  const anchor = asPlainRecord(sheet.anchor);
+  if (!anchor) {
+    invalid("anchor", "effect sheet anchor must be a point in frame pixels");
+    return;
+  }
+  for (const field of Object.keys(anchor)) {
+    if (field !== "x" && field !== "y") {
+      invalid(`anchor.${field}`, `Unknown field at effect sheet.anchor.${field}`, "assetManifest.unknownField");
+    }
+  }
+  for (const [axis, dimension] of [["x", width], ["y", height]] as const) {
+    const value = anchor[axis];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (positive(dimension) && value > dimension)) {
+      invalid(`anchor.${axis}`, `effect sheet anchor.${axis} must be within the frame`);
+    }
   }
 }
 

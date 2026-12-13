@@ -1,23 +1,36 @@
 import type { GameDefinition, ReadonlyEntityState } from "@danmaku-kit/core";
-import type { Effects } from "../runtime/effects.ts";
+import type { AssetLoadRequest } from "../../../sample-title/src/runtime/assets/asset-loading.ts";
+import type { AssetManifest, EffectSheet } from "../../../sample-title/src/runtime/assets/asset-manifest.ts";
+import { effectFrameAt, matchesSheetSize } from "../../../sample-title/src/runtime/assets/effect-sheet.ts";
+import type { Effect, Effects } from "../runtime/effects.ts";
 import type { Flight } from "../runtime/flight.ts";
-import { sheets, type Sheet } from "../runtime/sheets.ts";
 
 export type Images = ReadonlyMap<string, HTMLImageElement>;
 
-export async function loadImages(urls: ReadonlyMap<string, string>): Promise<Images> {
+/** 各画像の結果を集める。必須・代替・省略の判定は音声の結果と一緒に行う。 */
+export async function loadImages(
+  manifest: AssetManifest,
+  requests: readonly AssetLoadRequest[],
+): Promise<{ images: Images; failures: ReadonlyMap<string, string> }> {
   const images = new Map<string, HTMLImageElement>();
-  await Promise.all([...urls].map(async ([key, url]) => {
+  const failures = new Map<string, string>();
+  await Promise.all(requests.map(async ({ key, url }) => {
+    const { path, sheet } = manifest.assets[key]!;
     const image = new Image();
     image.src = url;
     try {
       await image.decode();
     } catch {
-      throw new Error("画像を読み込めませんでした　" + key);
+      failures.set(key, `could not decode ${path}`);
+      return;
+    }
+    if (sheet && !matchesSheetSize(sheet, image.naturalWidth, image.naturalHeight)) {
+      failures.set(key, `sheet size mismatch for ${path} (${image.naturalWidth}x${image.naturalHeight})`);
+      return;
     }
     images.set(key, image);
   }));
-  return images;
+  return { images, failures };
 }
 
 const width = 384;
@@ -28,12 +41,17 @@ const tau = Math.PI * 2;
 export class Field {
   readonly #ctx: CanvasRenderingContext2D;
   readonly #images: Images;
+  readonly #sheets: ReadonlyMap<string, EffectSheet>;
   readonly #sprites = new Map<string, HTMLImageElement>();
   readonly #radius: number;
 
-  constructor(canvas: HTMLCanvasElement, images: Images, definition: GameDefinition, invalidate: () => void) {
+  constructor(
+    canvas: HTMLCanvasElement, images: Images, definition: GameDefinition, invalidate: () => void,
+    sheets: ReadonlyMap<string, EffectSheet>,
+  ) {
     const { players, enemies, playerShots, bullets } = definition.content;
     this.#images = images;
+    this.#sheets = sheets;
     for (const item of [...players, ...enemies, ...playerShots, ...bullets]) {
       this.#sprites.set(item.id, images.get(item.asset)!);
     }
@@ -72,7 +90,7 @@ export class Field {
     for (const item of state.entities) if (item.kind === "playerShot") this.#sprite(item);
     ctx.globalAlpha = 1;
     if (state.player.lives) {
-      for (const dx of [-4, 4]) this.#sheet("jet", flight.tick, x + dx, y + 23, 0.57);
+      for (const dx of [-4, 4]) this.#sheet("jet", flight.tick, x + dx, y + 14, 0.57);
       ctx.globalAlpha = guard && flight.tick % 6 < 3 ? 0.5 : 1;
       this.#sprite(player);
       ctx.globalAlpha = 1;
@@ -111,22 +129,30 @@ export class Field {
     this.#ctx.drawImage(img, x - img.naturalWidth / 2, y - img.naturalHeight / 2);
   }
 
-  #sheet(key: Sheet, age: number, x: number, y: number, scale: number): void {
-    const { width: w, height: h, step, columns, frames } = sheets[key];
-    const index = Math.floor(age / step) % frames;
-    const img = this.#images.get("fx." + key)!;
+  #sheet(key: Effect["key"] | "jet", age: number, x: number, y: number, scale: number): void {
+    const id = "fx." + key;
+    const sheet = this.#sheets.get(id);
+    const img = this.#images.get(id);
+    if (!sheet || !img) return;
+    const index = effectFrameAt(sheet, age);
+    if (index === null) return;
+    const { width: w, height: h, columns, anchor } = sheet;
     this.#ctx.drawImage(img, index % columns * w, Math.floor(index / columns) * h, w, h,
-      x - w * scale / 2, y - h * scale / 2, w * scale, h * scale);
+      x - anchor.x * scale, y - anchor.y * scale, w * scale, h * scale);
   }
 
   #background({ sector, tick, bossTick }: Flight): void {
     const ctx = this.#ctx;
-    const img = this.#images.get("art." + sector.art)!;
-    const h = img.naturalHeight * width / img.naturalWidth;
-    const progress = Math.min(1, tick / (bossTick + 300));
-    const pan = sector.art === "orbit" ? 1 - progress * 0.58 : 1 - progress;
-    ctx.drawImage(img, 0, (height - h) * pan, width, h);
-    ctx.fillStyle = sector.art === "reentry" ? "#11071c80" : "#01051946";
+    const img = this.#images.get("art." + sector.art);
+    if (img) {
+      const h = img.naturalHeight * width / img.naturalWidth;
+      const progress = Math.min(1, tick / (bossTick + 300));
+      const pan = sector.art === "orbit" ? 1 - progress * 0.58 : 1 - progress;
+      ctx.drawImage(img, 0, (height - h) * pan, width, h);
+      ctx.fillStyle = sector.art === "reentry" ? "#11071c80" : "#01051946";
+    } else {
+      ctx.fillStyle = "#010519";
+    }
     ctx.fillRect(0, 0, width, height);
     if (sector.art === "facility") {
       for (let row = -1; row < 5; row++) {

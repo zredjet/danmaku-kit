@@ -1,4 +1,4 @@
-export type { AssetManifest, AssetManifestEntry, AssetType, AssetUsage } from "./asset-manifest.ts";
+export type { AssetManifest, AssetManifestEntry, AssetType, AssetUsage, EffectSheet } from "./asset-manifest.ts";
 export { VALIDATE_CONTENT_DIAGNOSTIC_CODES } from "./diagnostic-codes.ts";
 export type {
   ValidateContentDiagnosticCode,

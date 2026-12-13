@@ -44,6 +44,57 @@ assets:
 `), []);
 });
 
+const sheet = { width: 64, height: 48, columns: 4, frames: 7, fps: 24, loop: false, anchor: { x: 32, y: 8 } };
+
+function effectManifest(value: unknown, type = "effect", path = "flash.png"): string {
+  return `version: 1
+assets:
+  fx.flash:
+    type: ${type}
+    path: ${path}
+    required: true
+    usage: decorative
+    sheet: ${JSON.stringify(value)}
+`;
+}
+
+test("accepts PNG effect sheets and keeps their nested metadata immutable", () => {
+  assert.deepEqual(validate(effectManifest(sheet)), []);
+  assert.deepEqual(validate(effectManifest({ ...sheet, fps: 60, loop: true, anchor: { x: 0, y: 48 } }, "effect", "flash.PNG")), []);
+  const parsed = parseYamlSource("manifest.yaml", effectManifest(sheet));
+  assert.ok(parsed.ok);
+  const projected = toAssetManifest(parsed.source.value).assets["fx.flash"]!.sheet;
+  assert.deepEqual(projected, sheet);
+  assert.ok(Object.isFrozen(projected));
+  assert.ok(Object.isFrozen(projected.anchor));
+});
+
+test("rejects invalid effect sheet fields at their YAML node", () => {
+  const base = 'assetManifest.assets["fx.flash"].sheet';
+  const cases: [unknown, string][] = [
+    [null, ""], [[], ""], [{ ...sheet, width: 0 }, ".width"], [{ ...sheet, height: -3 }, ".height"],
+    [{ ...sheet, width: 0x4000_0000 }, ".width"], [{ ...sheet, height: 0x4000_0000 }, ".height"],
+    [{ ...sheet, frames: 2.5 }, ".frames"], [{ ...sheet, columns: 8 }, ".columns"], [{ ...sheet, columns: 0 }, ".columns"],
+    [{ ...sheet, fps: 0 }, ".fps"], [{ ...sheet, fps: 61 }, ".fps"], [{ ...sheet, fps: 22.5 }, ".fps"],
+    [{ ...sheet, loop: "false" }, ".loop"], [{ ...sheet, anchor: [32, 8] }, ".anchor"],
+    [{ ...sheet, anchor: { x: -0.5, y: 0 } }, ".anchor.x"], [{ ...sheet, anchor: { x: 2, y: 49 } }, ".anchor.y"],
+  ];
+  for (const [value, field] of cases) {
+    assert.deepEqual(validate(effectManifest(value)).map((d) => d.slice(0, 3)), [["assetManifest.invalidShape", 8, base + field]]);
+  }
+  for (const yaml of [effectManifest(sheet, "sprite"), effectManifest(sheet, "effect", "flash.svg")]) {
+    assert.deepEqual(validate(yaml).map((d) => d.slice(0, 3)), [["assetManifest.invalidShape", 8, base]]);
+  }
+  const unknown = { ...sheet, padding: 2, anchor: { ...sheet.anchor, z: 4 } };
+  assert.deepEqual(validate(effectManifest(unknown)).map((d) => d.slice(0, 3)), [
+    ["assetManifest.unknownField", 8, base + ".padding"],
+    ["assetManifest.unknownField", 8, base + ".anchor.z"],
+  ]);
+  assert.deepEqual(validate(effectManifest({ ...sheet, fps: undefined, anchor: { x: 1 } })).map((d) => d[2]), [
+    base + ".fps", base + ".anchor.y",
+  ]);
+});
+
 test("rejects malformed entries at the offending YAML node", () => {
   assert.deepEqual(validate(`version: 2
 title: sample

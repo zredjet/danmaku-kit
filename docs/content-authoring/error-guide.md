@@ -82,14 +82,15 @@ validate-content は YAML の読み込みと content root の形を先に調べ�
 - 重要度: error
 - 原因: manifest か entry の形の誤り。manifest が object でない、`version` が 1 でない、`assets` が object でない、entry の `type` / `path` / `required` / `usage` がないか値が誤り、`path` が base URL と合成できる相対 path でない、`usage: audio` と `type: audio` が組になっていない、`fallback` が空、`license` / `author` / `source` が文字列でない、`runtime.` で始まる key を定義した（runtime の built-in に予約）。
 - 直し方: message の field を直す。`type` は `sprite`、`atlas`、`tilemap`、`audio`、`particle`、`effect`、`usage` は `gameplay`、`ui`、`decorative`、`audio` から選ぶ（audio の asset は type も usage も `audio`）。
-- schema path: `assetManifest.version`、`assetManifest.assets["<key>"].<field>`（manifest か `assets` が object でなければ `content.assetKeys` / `content.assetKeys.keys`）
+- 連番画像の直し方: `sheet` は `type: effect` の PNG だけに指定する。1 コマの幅・高さと列数・総コマ数は正の整数、列数は総コマ数以下、画像の幅・高さは各 2³¹−1 px 以下、`fps` は 1〜60 の整数、`loop` は真偽値、`anchor` はコマ内の座標とする。[連番のエフェクト](examples/README.md#連番のエフェクト)を参照。
+- schema path: `assetManifest.version`、`assetManifest.assets["<key>"].<field>`、`assetManifest.assets["<key>"].sheet.<field>`、`assetManifest.assets["<key>"].sheet.anchor.<axis>`（manifest か `assets` が object でなければ `content.assetKeys` / `content.assetKeys.keys`）
 
 ### `assetManifest.unknownField`
 
 - 重要度: error
-- 原因: manifest の root か entry に知らない field がある（綴りの誤りが多い）。
-- 直し方: field を消すか綴りを直す。entry が持てるのは `type`、`path`、`required`、`usage`、`fallback`、`license`、`author`、`source`。
-- schema path: `assetManifest.<field>`、`assetManifest.assets["<key>"].<field>`
+- 原因: manifest の root、entry、`sheet`、`anchor` に知らない field がある（綴りの誤りが多い）。
+- 直し方: field を消すか綴りを直す。entry が持てるのは `type`、`path`、`required`、`usage`、`sheet`、`fallback`、`license`、`author`、`source`。`sheet` は `width`、`height`、`columns`、`frames`、`fps`、`loop`、`anchor`、その `anchor` は `x`、`y` だけを持つ。
+- schema path: `assetManifest.<field>`、`assetManifest.assets["<key>"].<field>`、`assetManifest.assets["<key>"].sheet.<field>`、`assetManifest.assets["<key>"].sheet.anchor.<field>`
 
 ### `assetManifest.invalidFallback`
 

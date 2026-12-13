@@ -18,7 +18,7 @@ export type DebugStateSources = Readonly<{
   shell: Pick<GameShell, "lifecycle" | "seed" | "latestFrame" | "inputQueueDepth" | "debugOverlay" | "replayRecord">;
   layout: () => ViewportLayout;
   assetStatus: () => AssetStatus;
-  audioStatus: AudioStatus;
+  audioStatus: () => AudioStatus;
   /** canvas と同じ transform root に置いた DOM overlay。実際の位置と倍率を dump に出す。 */
   overlay: HTMLElement;
 }>;
@@ -39,7 +39,7 @@ export function installDebugStateHook(sources: DebugStateSources): void {
       layout: sources.layout(),
       inputQueueDepth: sources.shell.inputQueueDepth,
       assetStatus: sources.assetStatus(),
-      audioStatus: sources.audioStatus,
+      audioStatus: sources.audioStatus(),
       overlayRect: { x: rect.x, y: rect.y, width: rect.width },
       debugOverlay: sources.shell.debugOverlay,
     });

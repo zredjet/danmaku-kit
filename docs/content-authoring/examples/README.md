@@ -9,7 +9,7 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 | file | 内容 |
 | --- | --- |
 | `game-definition.yaml` | schema の version、有効な機能、既定の自機・属性規則・rank 規則、content の version |
-| `content/assets/manifest.yaml` | asset manifest。content の `asset` が参照する key と、runtime が読む file の path |
+| `content/assets/manifest.yaml` | asset manifest。content の `asset` が参照する key、runtime が読む file の path、連番エフェクトの `sheet` |
 | `content/players/example.yaml` | 自機。ボム、初期属性と切替順、移動の速さ、被弾とグレイズの判定、lives と被弾後の無敵、shot |
 | `content/bombs/example.yaml` | ボムの消費数と所持数、無敵時間、弾消し、加点、ダメージ、イベント |
 | `content/affinities/example.yaml` | 属性 2 種の名前、同属性・逆属性の衝突結果、切替間隔 |
@@ -41,3 +41,14 @@ npm run validate-content -- --game-definition docs/content-authoring/examples/ga
 - asset manifest の entry は `required: false` と `fallback`（別の asset の key）で、読めなかったときの代わりを決められる。
 
 sample title の content（`apps/sample-title/content/`）は、これらを組み合わせて遊べる長さにした例になる。
+
+## 連番のエフェクト
+
+manifest の `version: 1` で、`type: effect` の PNG に `sheet` を指定できる。静止画は従来どおり `type: sprite` を使う。連番の場合は [fx.spark の例](content/assets/manifest.yaml) のように、次の全項目を指定する。
+
+- `width` と `height` は 1 コマの幅と高さ（px）、`columns` は列数、`frames` は総コマ数。すべて正の整数で、列数は総コマ数以下にする。
+- 余白やコマの間隔は空けず、左上から右へ、行末で次の行へ進む。画像の幅は `width × columns`、高さは `height × ceil(frames / columns)`。最終行の右側に余ったコマは再生しない。
+- `fps` は 1〜60 の整数。`loop` は繰り返し再生するなら `true`、1 回だけなら `false`。表示側の時計が 60 Hz なら `floor(経過 tick × fps / 60)` が 0 始まりのコマ番号になる。例の 8 コマは 24 fps で 20 tick 分。
+- `anchor` は表示位置に重ねる基準点（px）。コマの左上からの `x` は 0〜`width`、`y` は 0〜`height` の範囲で、小数も指定できる。
+
+validate-content は YAML の設定を検証する。実ファイルは共通の Vite プラグインがビルド時に PNG ヘッダーと画像寸法を照合する。寸法が違うと、必須画像はビルドに失敗し、任意画像は警告が出る。読み込み失敗時に別のシートへ代替した場合は、代替先のコマ寸法、再生速度、基準点を使う。

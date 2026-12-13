@@ -8,7 +8,7 @@ import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import { loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
 import { Effects } from "../apps/orbitfall/src/runtime/effects.ts";
 import { Flight, sectors, unwrap } from "../apps/orbitfall/src/runtime/flight.ts";
-import { sheets } from "../apps/orbitfall/src/runtime/sheets.ts";
+import { effectSheetTicks, resolveEffectSheets } from "../apps/sample-title/src/runtime/assets/effect-sheet.ts";
 import { createOrbitfallPilot } from "./fixtures/orbitfall-inputs.ts";
 
 const pack = await loadValidatedGameDefinition({
@@ -17,6 +17,7 @@ const pack = await loadValidatedGameDefinition({
 });
 assert.ok(pack.ok, JSON.stringify(pack.runResult.output));
 const { definition } = pack;
+const sheets = resolveEffectSheets(pack.assetManifest);
 const game = unwrap(createDanmakuCore({ features: [bombFeature, grazeFeature] }).load(definition));
 const shotDamage = definition.content.playerShots[0]!.damage;
 const bombDamage = definition.content.features!.bombs![0]!.effects.find((effect) => effect.type === "damageEnemies")!.damage;
@@ -24,7 +25,7 @@ const bombDamage = definition.content.features!.bombs![0]!.effects.find((effect)
 test("birth and destruction in one tick still give FX and sound their own impact", () => {
   for (const end of [18, 90]) {
     const flight = new Flight(game, definition, "practice");
-    const fx = new Effects();
+    const fx = new Effects(sheets);
     const cues: string[] = [];
     for (let tick = 0; tick <= end; tick++) {
       const frame = flight.advance({
@@ -52,6 +53,26 @@ test("birth and destruction in one tick still give FX and sound their own impact
   }
 });
 
+test("a fallback controls the effect lifetime and an omitted sheet leaves its sound intact", () => {
+  const flight = new Flight(game, definition, "practice");
+  const frame = flight.advance({
+    tick: 0, axes: { moveX: 0, moveY: 0 }, held: [], pressed: ["bomb"], released: [],
+  });
+  const cues: string[] = [];
+  const fx = new Effects(resolveEffectSheets(pack.assetManifest, new Map([["fx.bomb", "fx.hit"]])));
+  fx.collect(flight, frame, (cue) => cues.push(cue));
+  assert.equal(fx.items[0]?.key, "bomb");
+  for (let i = 1; i < 8; i++) fx.update();
+  assert.equal(fx.items.length, 1);
+  fx.update();
+  assert.deepEqual(fx.items, []);
+
+  const omitted = new Effects(new Map());
+  omitted.collect(flight, frame, (cue) => cues.push(cue));
+  assert.deepEqual(omitted.items, []);
+  assert.deepEqual(cues, ["bomb", "bomb"]);
+});
+
 function fresh(flight: Flight, index: number, carried: number) {
   assert.equal(flight.sector.id, sectors[index]!.id);
   assert.equal(flight.index, index);
@@ -67,7 +88,7 @@ function fresh(flight: Flight, index: number, carried: number) {
 // 実際の HUD と同じ Flight を使い、敵がボスだけになる区間では発生した命中数から HP を別計算する。
 function clear(flight: Flight) {
   const pilot = createOrbitfallPilot(definition);
-  const effects = new Effects();
+  const effects = new Effects(sheets);
   const cues = new Set<string>();
   const warnings: number[] = [];
   let expectedHp = 0;
@@ -136,7 +157,8 @@ function clear(flight: Flight) {
   assert.deepEqual(warnings, [flight.bossTick - 120]);
   assert.deepEqual(cues, new Set(["shot", "hit", "burst", "warning", "bomb", "boss"]));
   // 終了後は Core を進めず、表示側の時計だけで撃破演出を最後まで消化する。
-  const duration = sheets.boss.frames * sheets.boss.step;
+  const duration = effectSheetTicks(sheets.get("fx.boss")!);
+  assert.equal(duration, 50);
   for (let i = 1; i < duration; i++) effects.update();
   assert.ok(effects.items.some((effect) => effect.key === "boss"));
   effects.update();
@@ -146,7 +168,7 @@ function clear(flight: Flight) {
 }
 
 function loseAndReplay(flight: Flight) {
-  const effects = new Effects();
+  const effects = new Effects(sheets);
   const damage: number[] = [];
   const focused: boolean[] = [];
   while (flight.tick < flight.bossTick) {

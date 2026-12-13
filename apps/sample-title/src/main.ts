@@ -9,7 +9,6 @@ import gameDefinition, { assetManifest, embeddedAssets } from "virtual:sample-ti
 import { installDebugStateHook } from "./debug/debug-state-hook.ts";
 import { PreviewMode } from "./preview/preview-mode.ts";
 import { planAssetLoads, type AssetStatus } from "./runtime/assets/asset-loading.ts";
-import { PHASE_2A_AUDIO_STATUS } from "./runtime/audio/audio-status.ts";
 import { CONTENT_UPDATE_EVENT, type ContentUpdate } from "./runtime/content/content-update.ts";
 import { decideHotReload } from "./runtime/content/hot-reload.ts";
 import { keyBindingsFor } from "./runtime/input/key-bindings.ts";
@@ -24,6 +23,7 @@ import { collectDefinitionAssets } from "./runtime/view/definition-assets.ts";
 import { planPreviewViewPoolCapacities, planViewPoolCapacities } from "./runtime/view/view-pool-plan.ts";
 import { svgRasterScaleFor } from "./runtime/view/viewport-layout.ts";
 import { HudOverlay } from "./ui/hud-overlay.ts";
+import { TitleAudio } from "./ui/title-audio.ts";
 import { fitStageToViewport } from "./ui/viewport-fit.ts";
 
 const parent = document.getElementById("game");
@@ -35,6 +35,7 @@ const stageRoot = document.createElement("div");
 stageRoot.className = "stage-root";
 parent.append(stageRoot);
 const hud = new HudOverlay(stageRoot);
+const audio = new TitleAudio();
 const viewport = fitStageToViewport({ container: parent, stageRoot });
 const initialLayout = viewport.layout();
 
@@ -96,7 +97,8 @@ const game = startSampleTitleGame({
   boot: {
     assetManifest,
     baseUrl: import.meta.env.BASE_URL,
-    embeddedSprites: window.location.protocol === "file:" ? embeddedAssets : undefined,
+    embeddedAssets: window.location.protocol === "file:" ? embeddedAssets : undefined,
+    audio,
     definitionAssets: collectDefinitionAssets(gameDefinition),
     viewPoolPlan,
     svgRasterScale: svgRasterScaleFor(initialLayout.renderScale),
@@ -113,7 +115,7 @@ const game = startSampleTitleGame({
     collisionRadii: collectCollisionRadii(gameDefinition),
     reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     versionLabel: () => `danmaku-kit core ${core.coreVersion} / content ${current.definition.content.version}`,
-    audioStatus: PHASE_2A_AUDIO_STATUS,
+    audio,
   },
 });
 viewport.onLayoutChange((layout) => applyRenderScale(game, layout.renderScale));
@@ -190,7 +192,7 @@ if (import.meta.env.MODE !== "production") {
     shell,
     layout: viewport.layout,
     assetStatus: () => assetStatus,
-    audioStatus: PHASE_2A_AUDIO_STATUS,
+    audioStatus: () => audio.status,
     overlay: hud.element,
   });
 }

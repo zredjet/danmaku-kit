@@ -18,9 +18,13 @@ export type AssetLoadRequest = Readonly<{
   rasterScale: number;
 }>;
 
-/** 読み込み計画。`notLoaded` は Phase 2A の loader が読まない asset と理由で、読み込み失敗と同じ規則で扱う。 */
+/** 出力デバイスを開く前に復号する WAV。 */
+export type AudioLoadRequest = Readonly<{ key: string; url: string }>;
+
+/** 読み込み計画。`notLoaded` は未対応の asset と理由で、読み込み失敗と同じ規則で扱う。 */
 export type AssetLoadPlan = Readonly<{
   requests: readonly AssetLoadRequest[];
+  audioRequests: readonly AudioLoadRequest[];
   notLoaded: ReadonlyMap<string, string>;
 }>;
 
@@ -32,41 +36,47 @@ export type AssetLoadOutcome =
 /**
  * manifest から loading で読み込む asset を決める。
  *
- * Phase 2A の loader は sprite を画像として読み、SVG は `svgRasterScale` 倍で rasterize する。audio は Phase 2A の対象外なので読まずに
- * 省略として扱い、atlas など未対応の type は読み込みに失敗した asset と同じ規則（required なら開始を止め、fallback があれば使う）に回す。
+ * Phaser / Canvas 2D が読む sprite と effect の画像、Web Audio が読む WAV を分ける。
+ * 埋め込みの data URL を使う場合も元の path で形式を判定する。
  */
 export function planAssetLoads(
   manifest: AssetManifest,
   baseUrl: string,
   svgRasterScale = 1,
-  embeddedSprites?: ReadonlyMap<string, string>,
+  embeddedAssets?: ReadonlyMap<string, string>,
 ): AssetLoadPlan {
   const requests: AssetLoadRequest[] = [];
+  const audioRequests: AudioLoadRequest[] = [];
   const notLoaded = new Map<string, string>();
   for (const [key, entry] of sortedEntries(manifest)) {
-    if (entry.type === "sprite") {
-      const svg = entry.path.toLowerCase().endsWith(".svg");
+    const url = embeddedAssets?.get(entry.path) ?? resolveAssetUrl(baseUrl, entry.path);
+    const path = entry.path.toLowerCase();
+    if (entry.type === "sprite" || (entry.type === "effect" && entry.sheet)) {
+      const svg = path.endsWith(".svg");
       requests.push(Object.freeze({
         key,
-        url: embeddedSprites?.get(entry.path) ?? resolveAssetUrl(baseUrl, entry.path),
+        url,
         format: svg ? "svg" : "image",
         rasterScale: svg ? svgRasterScale : 1,
       }));
+    } else if (entry.type === "audio" && path.endsWith(".wav")) {
+      audioRequests.push(Object.freeze({ key, url }));
     } else if (entry.type === "audio") {
-      notLoaded.set(key, "audio is muted in Phase 2A");
+      notLoaded.set(key, "only WAV audio is supported");
+    } else if (entry.type === "effect") {
+      notLoaded.set(key, "effect requires a PNG sheet");
     } else {
       notLoaded.set(key, `asset type ${entry.type} is not supported yet`);
     }
   }
-  return Object.freeze({ requests: Object.freeze(requests), notLoaded });
+  return Object.freeze({ requests: Object.freeze(requests), audioRequests: Object.freeze(audioRequests), notLoaded });
 }
 
 /**
  * 読み込めなかった asset に design 17 の規則を当て、stage を始められるかと、asset ごとに使う key を決める。
  *
  * `required: true` の失敗は開始を止める。`required: false` で fallback があれば、fallback が解決した key を使う。fallback がないか
- * 解決できなければ、particle / effect と ui / decorative の画像は省略し、gameplay の sprite / atlas / tilemap は開始を止める。
- * audio は Phase 2A では鳴らさないので、失敗として扱わず `assetLoadSkipped` だけを残す。
+ * 解決できなければ、audio / particle / effect と ui / decorative の画像は省略し、gameplay の sprite / atlas / tilemap は開始を止める。
  */
 export function resolveAssetLoadResults(
   manifest: AssetManifest,
@@ -79,11 +89,6 @@ export function resolveAssetLoadResults(
     const reason = failures.get(key);
     if (reason === undefined) {
       loadedKeys.set(key, key);
-      continue;
-    }
-    if (entry.type === "audio") {
-      // Phase 2A は audio を鳴らさないため、required の audio も読まずに省略する。
-      events.push(Object.freeze({ type: "assetLoadSkipped", assetKey: key, reason }));
       continue;
     }
     events.push(Object.freeze({ type: "assetLoadFailed", assetKey: key, reason }));
@@ -106,6 +111,19 @@ export function resolveAssetLoadResults(
   return blocked
     ? Object.freeze({ ok: false, events: Object.freeze(events) })
     : Object.freeze({ ok: true, loadedKeys, events: Object.freeze(events) });
+}
+
+/** 実際の読み込み先で格納した画像や復号済み音声を、元のキーから引けるようにする。無音の built-in にはバッファを割り当てない。 */
+export function resolveLoadedAssets<T>(
+  loadedKeys: ReadonlyMap<string, string>,
+  assets: ReadonlyMap<string, T>,
+): ReadonlyMap<string, T> {
+  const resolved = new Map<string, T>();
+  for (const [key, target] of loadedKeys) {
+    const asset = assets.get(target);
+    if (asset !== undefined) resolved.set(key, asset);
+  }
+  return resolved;
 }
 
 /** fallback の連鎖をたどり、読み込めた asset か runtime built-in の key を返す。見つからなければ null。 */

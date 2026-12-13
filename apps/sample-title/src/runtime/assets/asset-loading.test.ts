@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { planAssetLoads, resolveAssetLoadResults } from "./asset-loading.ts";
+import { planAssetLoads, resolveAssetLoadResults, resolveLoadedAssets } from "./asset-loading.ts";
 import { resolveAssetUrl } from "./asset-manifest.ts";
 import type { AssetManifest, AssetManifestEntry } from "./asset-manifest.ts";
 
@@ -16,6 +16,12 @@ const sprite = (path: string, extra: Partial<AssetManifestEntry> = {}): AssetMan
   usage: "gameplay",
   ...extra,
 });
+
+const audio = (path: string, fallback?: string): AssetManifestEntry => ({
+  type: "audio", path, required: false, usage: "audio", fallback,
+});
+
+const sheet = { width: 32, height: 32, columns: 4, frames: 8, fps: 24, loop: false, anchor: { x: 16, y: 16 } };
 
 test("joins base-relative paths to the base URL", () => {
   assert.equal(resolveAssetUrl("/", "assets/sprites/player.svg"), "/assets/sprites/player.svg");
@@ -37,35 +43,84 @@ test("uses embedded sprites by manifest path and still scales SVGs and resolves 
   ]);
 });
 
-test("loads sprites as images with SVGs rasterized at the given scale, leaves audio muted and other types unsupported", () => {
+test("plans sprite and sheet textures separately from WAVs, using embedded data by the original path", () => {
+  const png = "data:image/png;base64,AA==";
+  const wav = "data:audio/wav;base64,AA==";
   const plan = planAssetLoads(manifest({
     "player.default": sprite("assets/sprites/player.svg"),
     "enemy.scout": sprite("assets/sprites/enemy.PNG"),
-    "bgm.stage01": { type: "audio", path: "assets/audio/stage01.ogg", required: false, usage: "audio" },
+    "fx.burst": { type: "effect", sheet, path: "assets/burst.png", required: true, usage: "gameplay" },
+    "se.hit": audio("assets/hit.WAV"),
+    "se.bomb": audio("assets/bomb.wav"),
+    "bgm.stage01": audio("assets/audio/stage01.ogg"),
+    "fx.custom": { type: "effect", path: "assets/fx.json", required: false, usage: "decorative" },
     "atlas.effects": { type: "atlas", path: "assets/atlas/effects.json", required: false, usage: "decorative" },
-  }), "/base/", 3);
+  }), "/base/", 3, new Map([["assets/burst.png", png], ["assets/hit.WAV", wav]]));
 
   assert.deepEqual(plan.requests, [
     { key: "enemy.scout", url: "/base/assets/sprites/enemy.PNG", format: "image", rasterScale: 1 },
+    { key: "fx.burst", url: png, format: "image", rasterScale: 1 },
     { key: "player.default", url: "/base/assets/sprites/player.svg", format: "svg", rasterScale: 3 },
+  ]);
+  assert.deepEqual(plan.audioRequests, [
+    { key: "se.bomb", url: "/base/assets/bomb.wav" },
+    { key: "se.hit", url: wav },
   ]);
   assert.deepEqual([...plan.notLoaded], [
     ["atlas.effects", "asset type atlas is not supported yet"],
-    ["bgm.stage01", "audio is muted in Phase 2A"],
+    ["bgm.stage01", "only WAV audio is supported"],
+    ["fx.custom", "effect requires a PNG sheet"],
   ]);
 });
 
-test("uses every loaded asset under its own key and skips muted audio", () => {
-  const outcome = resolveAssetLoadResults(manifest({
-    "player.default": sprite("player.svg"),
-    "bgm.stage01": { type: "audio", path: "stage01.ogg", required: true, usage: "audio" },
-  }), new Map([["bgm.stage01", "audio is muted in Phase 2A"]]));
-
-  assert.deepEqual(outcome, {
-    ok: true,
-    loadedKeys: new Map([["player.default", "player.default"]]),
-    events: [{ type: "assetLoadSkipped", assetKey: "bgm.stage01", reason: "audio is muted in Phase 2A" }],
+test("a required WAV must decode and unsupported required formats block startup", () => {
+  const assets = manifest({
+    "se.launch": { ...audio("launch.wav"), required: true },
+    "se.old": { ...audio("old.ogg"), required: true },
   });
+  const failures = new Map(planAssetLoads(assets, "./").notLoaded);
+  failures.set("se.launch", "WAV decode failed");
+  assert.deepEqual(resolveAssetLoadResults(assets, failures), {
+    ok: false,
+    events: [
+      { type: "assetLoadFailed", assetKey: "se.launch", reason: "WAV decode failed" },
+      { type: "assetLoadFailed", assetKey: "se.old", reason: "only WAV audio is supported" },
+    ],
+  });
+});
+
+test("maps fallback WAVs and effect sheets without copying buffers, skipping missing audio and built-in silence", () => {
+  const effect = { type: "effect", sheet, path: "burst.png", required: true, usage: "decorative" } as const;
+  const assets = manifest({
+    "se.hit": audio("hit.wav", "se.shot"),
+    "se.shot": audio("shot.wav"),
+    "se.quiet": audio("quiet.wav", "runtime.audio.silence"),
+    "se.skip": audio("skip.wav"),
+    "fx.burst": effect,
+    "fx.hit": { ...effect, path: "hit.png", required: false, fallback: "fx.burst" },
+  });
+  const outcome = resolveAssetLoadResults(assets, new Map([
+    ["se.hit", "404"], ["se.skip", "decode"], ["se.quiet", "timeout"], ["fx.hit", "size mismatch"],
+  ]));
+  assert.ok(outcome.ok);
+  assert.deepEqual(outcome.events, [
+    { type: "assetLoadFailed", assetKey: "fx.hit", reason: "size mismatch" },
+    { type: "assetFallbackUsed", assetKey: "fx.hit", fallbackKey: "fx.burst" },
+    { type: "assetLoadFailed", assetKey: "se.hit", reason: "404" },
+    { type: "assetFallbackUsed", assetKey: "se.hit", fallbackKey: "se.shot" },
+    { type: "assetLoadFailed", assetKey: "se.quiet", reason: "timeout" },
+    { type: "assetFallbackUsed", assetKey: "se.quiet", fallbackKey: "runtime.audio.silence" },
+    { type: "assetLoadFailed", assetKey: "se.skip", reason: "decode" },
+    { type: "assetLoadSkipped", assetKey: "se.skip", reason: "decode" },
+  ]);
+  const buffer = {};
+  const sounds = resolveLoadedAssets(outcome.loadedKeys, new Map([["se.shot", buffer]]));
+  assert.deepEqual([...sounds.keys()], ["se.hit", "se.shot"]);
+  assert.equal(sounds.get("se.hit"), buffer);
+  assert.equal(sounds.get("se.shot"), buffer);
+  const image = {};
+  const images = resolveLoadedAssets(outcome.loadedKeys, new Map([["fx.burst", image]]));
+  assert.equal(images.get("fx.hit"), image);
 });
 
 test("stops the stage when a required or undroppable gameplay asset fails", () => {

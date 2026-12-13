@@ -16,6 +16,7 @@ import type {
   ContentDiagnosticKind,
   ContentDiagnosticSeverity,
   ContentDiagnosticSummary,
+  EffectSheet,
   FeatureGateContentDiagnostic,
   LoadValidatedGameDefinitionResult,
   ParseOrSchemaContentDiagnostic,
@@ -92,11 +93,21 @@ type ExpectedRunResult =
 type ExpectedSourcePaths = Readonly<{ gameDefinitionPath: string; contentRoot: string }>;
 type ExpectedAssetType = "sprite" | "atlas" | "tilemap" | "audio" | "particle" | "effect";
 type ExpectedAssetUsage = "gameplay" | "ui" | "decorative" | "audio";
+type ExpectedEffectSheet = Readonly<{
+  width: number;
+  height: number;
+  columns: number;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  anchor: Readonly<{ x: number; y: number }>;
+}>;
 type ExpectedAssetManifestEntry = Readonly<{
   type: ExpectedAssetType;
   path: string;
   required: boolean;
   usage: ExpectedAssetUsage;
+  sheet?: ExpectedEffectSheet;
   fallback?: string;
   license?: string;
   author?: string;
@@ -165,6 +176,7 @@ type ValidateContentContractAssertions = readonly [
   AssertTrue<IsExactly<ValidateContentSourcePaths, ExpectedSourcePaths>>,
   AssertTrue<IsExactly<AssetType, ExpectedAssetType>>,
   AssertTrue<IsExactly<AssetUsage, ExpectedAssetUsage>>,
+  AssertTrue<IsExactly<EffectSheet, ExpectedEffectSheet>>,
   AssertTrue<IsExactly<AssetManifestEntry, ExpectedAssetManifestEntry>>,
   AssertTrue<IsExactly<AssetManifest, ExpectedAssetManifest>>,
   AssertTrue<IsExactly<LoadValidatedGameDefinitionResult, ExpectedLoadResult>>,

@@ -6,6 +6,20 @@ assets:
     path: assets/sprites/bomb.svg
     required: true
     usage: gameplay
+  fx.spark:
+    type: effect
+    path: assets/effects/spark.png
+    required: false
+    usage: decorative
+    # 256 × 128 px の PNG を左上から右へ 4 コマずつ、2 行に切り出す。
+    sheet:
+      width: 64
+      height: 64
+      columns: 4
+      frames: 8
+      fps: 24
+      loop: false
+      anchor: { x: 32, y: 32 }
   player.example:
     type: sprite
     # base URL からの相対 path。validate-content は file の有無を見ない（この例の file はない）。

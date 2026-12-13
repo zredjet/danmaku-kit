@@ -10,6 +10,7 @@ export type RuntimeEvent =
   | Readonly<{ type: "assetLoadFailed"; assetKey: string; reason: string }>
   | Readonly<{ type: "assetFallbackUsed"; assetKey: string; fallbackKey: string }>
   | Readonly<{ type: "assetLoadSkipped"; assetKey: string; reason: string }>
+  | Readonly<{ type: "audioPlaybackFailed"; reason: string }>
   | Readonly<{ type: "viewPoolExhausted"; kind: ViewKind; capacity: number; entityId: number }>;
 
 /** debug HUD と log に出す 1 行の説明。 */
@@ -21,6 +22,8 @@ export function describeRuntimeEvent(event: RuntimeEvent): string {
       return `asset ${event.assetKey} uses fallback ${event.fallbackKey}`;
     case "assetLoadSkipped":
       return `asset ${event.assetKey} skipped: ${event.reason}`;
+    case "audioPlaybackFailed":
+      return `audio playback failed: ${event.reason}`;
     case "viewPoolExhausted":
       return `${event.kind} view pool exhausted at ${event.capacity} views (entity ${event.entityId})`;
   }

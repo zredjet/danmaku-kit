@@ -33,6 +33,8 @@ export function startSampleTitleGame(options: SampleTitleGameOptions): Game {
     backgroundColor: PLAYFIELD_BACKGROUND_COLOR,
     scale: { mode: Scale.NONE },
     input: { keyboard: false },
+    // 共通の Web Audio adapter がユーザー操作時に出力を開く。
+    audio: { noAudio: true },
     // 配列の最初の scene だけが起動し、stage scene は boot scene が loading を終えてから始める。
     scene: [new BootScene(boot), new StageScene(stage)],
   });

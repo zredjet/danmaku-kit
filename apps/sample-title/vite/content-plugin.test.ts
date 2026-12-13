@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -54,6 +54,44 @@ test("builds a module that exports the validated sample title definition and ass
   assert.deepEqual(definition, expected.definition);
   assert.deepEqual(JSON.parse(manifestLine.slice("export const assetManifest = ".length, -1)), expected.assetManifest);
   assert.equal(createSampleTitleCore().load(definition).ok, true);
+});
+
+test("checks each effect sheet at build time and keeps optional failures available for runtime fallback", async (context) => {
+  const root = await mkdtemp(path.join(tmpdir(), "sample-title-sheets-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const contentRoot = path.join(root, "content");
+  await cp(sampleTitlePaths.contentRoot, contentRoot, { recursive: true });
+  const manifest = path.join(contentRoot, "assets/manifest.yaml");
+  const file = path.join(root, "flash.png");
+  const entry = (name: string, width: number, required: boolean) => `
+  fx.${name}:
+    type: effect
+    path: flash.png
+    required: ${required}
+    usage: decorative
+    sheet: { width: ${width}, height: 1, columns: 1, frames: 1, fps: 30, loop: false, anchor: { x: 0, y: 0 } }
+`;
+  await appendFile(manifest, entry("flash", 1, true) + entry("optional", 2, false));
+  const plugin = sampleTitleContentPlugin({ ...sampleTitlePaths, contentRoot });
+  const warnings: string[] = [];
+  const load = (mode: string) => {
+    (plugin.configResolved as (config: unknown) => void)({ command: "build", mode, publicDir: root });
+    return (plugin.load as (this: unknown, id: string) => Promise<string>).call({
+      warn: (message: string) => warnings.push(message),
+      addWatchFile: () => undefined,
+    }, `\0${GAME_DEFINITION_MODULE_ID}`);
+  };
+  await writeFile(file, "<svg/>");
+  await assert.rejects(load("test"), /fx\.flash.*flash\.png.*invalid PNG header/);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  await writeFile(file, Buffer.from(png, "base64"));
+  assert.ok((await load("production")).includes(`data:image/png;base64,${png}`));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0]!, /fx\.optional.*expected 2x1 PNG, found 1x1/);
+  await appendFile(manifest, entry("incorrect", 3, true));
+  for (const mode of ["test", "production"]) {
+    await assert.rejects(load(mode), /fx\.incorrect.*expected 3x1 PNG, found 1x1/);
+  }
 });
 
 test("lists the game definition, the content root and everything under it for build watch mode", async (context) => {

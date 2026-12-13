@@ -150,7 +150,8 @@ export class Display {
   }
 
   #art(key: string): string {
-    return 'url("' + this.#images.get("art." + key)!.src + '")';
+    const image = this.#images.get("art." + key);
+    return image ? 'url("' + image.src + '")' : "none";
   }
 
   #menu(label: string, title: string, details: string, choices: Choice[]): void {

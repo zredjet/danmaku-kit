@@ -4,12 +4,24 @@ export type AssetType = "sprite" | "atlas" | "tilemap" | "audio" | "particle" | 
 /** manifest entry の usage。load に失敗した optional asset を省略できるかを決める。 */
 export type AssetUsage = "gameplay" | "ui" | "decorative" | "audio";
 
+/** 余白なしの等間隔 PNG。寸法と左上からの基準点は 1 コマ内の px で表す。 */
+export type EffectSheet = Readonly<{
+  width: number;
+  height: number;
+  columns: number;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  anchor: Readonly<{ x: number; y: number }>;
+}>;
+
 /** content plugin が validate-content で検証して渡す manifest entry。`path` は base URL からの相対 path。 */
 export type AssetManifestEntry = Readonly<{
   type: AssetType;
   path: string;
   required: boolean;
   usage: AssetUsage;
+  sheet?: EffectSheet;
   fallback?: string;
   license?: string;
   author?: string;

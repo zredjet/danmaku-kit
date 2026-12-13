@@ -2,7 +2,12 @@ import { createDanmakuCore, type InputFrame } from "@danmaku-kit/core";
 import { bombFeature } from "@danmaku-kit/core/features/bomb";
 import { grazeFeature } from "@danmaku-kit/core/features/graze";
 import definition, { assetManifest, embeddedAssets } from "virtual:sample-title/game-definition";
-import { SoundBank } from "./audio.ts";
+import { planAssetLoads, resolveAssetLoadResults, resolveLoadedAssets } from "../../sample-title/src/runtime/assets/asset-loading.ts";
+import { resolveEffectSheets } from "../../sample-title/src/runtime/assets/effect-sheet.ts";
+import { describeRuntimeEvent, type RuntimeEvent } from "../../sample-title/src/runtime/runtime-event.ts";
+import { collectDefinitionAssets, resolveDefinitionTextures } from "../../sample-title/src/runtime/view/definition-assets.ts";
+import { decodeAudioAssets } from "../../sample-title/src/ui/web-audio.ts";
+import { SoundBank } from "../../sample-title/src/ui/sound-bank.ts";
 import { installDebug } from "./debug/flight.ts";
 import { Effects } from "./runtime/effects.ts";
 import { Flight, unwrap } from "./runtime/flight.ts";
@@ -24,17 +29,25 @@ async function start(): Promise<void> {
   document.head.append(style);
   const core = createDanmakuCore({ features: [bombFeature, grazeFeature] });
   const game = unwrap(core.load(definition));
-  const urls = new Map<string, string>();
-  const sounds = new Map<string, string>();
-  for (const [key, asset] of Object.entries(assetManifest.assets)) {
-    const url = embeddedAssets.get(asset.path) ?? import.meta.env.BASE_URL + asset.path;
-    (asset.type === "audio" ? sounds : urls).set(key, url);
-  }
-  const audio = new SoundBank(sounds);
-  const images = await loadImages(urls);
+  const plan = planAssetLoads(assetManifest, import.meta.env.BASE_URL, 1, embeddedAssets);
+  const [graphics, sounds] = await Promise.all([
+    loadImages(assetManifest, plan.requests),
+    decodeAudioAssets(plan.audioRequests),
+  ]);
+  const outcome = resolveAssetLoadResults(assetManifest, new Map([
+    ...plan.notLoaded, ...graphics.failures, ...sounds.failures,
+  ]));
+  const report = (event: RuntimeEvent) => console.warn("[orbitfall] " + describeRuntimeEvent(event));
+  outcome.events.forEach(report);
+  if (!outcome.ok) throw new Error(outcome.events.map(describeRuntimeEvent).join("\n"));
+  const textures = resolveDefinitionTextures(collectDefinitionAssets(definition), outcome.loadedKeys);
+  if (!textures.ok) throw new Error("Missing sprites: " + textures.missingAssets.join(", "));
+  const images = resolveLoadedAssets(outcome.loadedKeys, graphics.images);
+  const audio = new SoundBank(resolveLoadedAssets(outcome.loadedKeys, sounds.buffers), report);
+  const sheets = resolveEffectSheets(assetManifest, outcome.loadedKeys);
   const canvas = document.querySelector("canvas")!;
   let dirty = true;
-  const field = new Field(canvas, images, definition, () => { dirty = true; });
+  const field = new Field(canvas, images, definition, () => { dirty = true; }, sheets);
   const input = new Controls(canvas, definition, core.simulation,
     () => screen === "playing" && !flight?.replaying ? flight : undefined);
   const display = new Display(images, select, () => audio.play("select"));
@@ -42,7 +55,7 @@ async function start(): Promise<void> {
   let screen: Screen = "title";
   let flight: Flight | undefined;
   let lastResult: Flight | undefined;
-  let effects = new Effects();
+  let effects = new Effects(sheets);
   let ending = 0;
   let previous = performance.now();
   let elapsed = 0;
@@ -56,7 +69,7 @@ async function start(): Promise<void> {
     if (next === "title" || next === "practice" || next === "guide") {
       flight = lastResult = undefined;
     }
-    if (next === "paused") audio.stop();
+    audio.paused = next === "paused" || document.hidden;
     display.show(screen, flight);
     dirty = true;
   }
@@ -64,10 +77,10 @@ async function start(): Promise<void> {
   function launch(run: Flight): void {
     if (!run.replaying) lastResult = undefined;
     flight = run;
-    effects = new Effects();
+    effects = new Effects(sheets);
     audio.stop();
-    audio.play("launch");
     show("playing");
+    audio.play("launch");
   }
 
   function select(action: Action): void {
@@ -80,7 +93,7 @@ async function start(): Promise<void> {
       case "replay": launch(lastResult!.replay()); return;
       case "result":
         flight = lastResult;
-        effects = new Effects();
+        effects = new Effects(sheets);
         show("result");
         break;
       case "practice": case "title": case "guide": show(action); break;
@@ -90,6 +103,7 @@ async function start(): Promise<void> {
   }
 
   function toggleSound(): void {
+    if (!audio.available) return;
     audio.unlock();
     audio.muted = !audio.muted;
     find("#audio").setAttribute("aria-pressed", String(!audio.muted));
@@ -182,7 +196,15 @@ async function start(): Promise<void> {
   window.addEventListener("keydown", key);
   window.addEventListener("keyup", key);
   window.addEventListener("blur", pause);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
+    audio.paused = document.hidden || screen === "paused";
+  });
+  if (!audio.available) {
+    find("#audio").setAttribute("aria-pressed", "false");
+    find("#audio b").textContent = "OFF";
+    find("#audio").setAttribute("disabled", "");
+  }
   find("#pause").onclick = pause;
   find("#audio").onclick = () => {
     toggleSound();
@@ -192,7 +214,7 @@ async function start(): Promise<void> {
   find("#app").hidden = false;
   show("title");
   if (import.meta.env.MODE !== "production") {
-    installDebug(() => ({ screen, flight, effects, sound: audio.available }), (commands) => {
+    installDebug(() => ({ screen, flight, effects, sound: audio.available, audioStatus: audio.status }), (commands) => {
       manual = commands !== null;
       if (commands) for (const command of commands) step(command);
       render();

@@ -2,7 +2,7 @@ import { Loader, Scene, Scenes, type GameObjects } from "phaser";
 
 import type { AssetLoadRequest } from "../assets/asset-loading.ts";
 
-import type { AudioStatus } from "../audio/audio-status.ts";
+import type { AudioPort, AudioStatus } from "../audio/audio-status.ts";
 import { buildDebugHudLines } from "../hud/debug-lines.ts";
 import { buildHudView, buildLoadingHudView, type HudPort } from "../hud/hud-view.ts";
 import type { GameLifecycleState } from "../lifecycle/game-lifecycle.ts";
@@ -16,6 +16,7 @@ import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "../view/playfield.ts";
 import { PickupAttraction, collectViewEntities, type ViewEntity } from "../view/view-entities.ts";
 import type { StageSceneData } from "./boot-scene.ts";
 import { ColliderOverlay } from "./collider-overlay.ts";
+import { EffectViews } from "./effect-views.ts";
 import { EntityViews } from "./entity-views.ts";
 import { HitSparkViews } from "./hit-spark-views.ts";
 import { fitCameraToPlayfield } from "./render-scale.ts";
@@ -29,7 +30,7 @@ export type StageSceneOptions = Readonly<{
   reducedMotion: boolean;
   /** Core と content の version（debug HUD の 1 行目）。content の hot reload で変わる。 */
   versionLabel: () => string;
-  audioStatus: AudioStatus;
+  audio: AudioPort;
 }>;
 
 /** stage start 前の view pool の準備で、1 render frame に作る view の上限。 */
@@ -53,8 +54,10 @@ export class StageScene extends Scene {
   #data: StageSceneData | null = null;
   #views: EntityViews | null = null;
   #sparkViews: HitSparkViews | null = null;
+  #effects?: EffectViews;
   #colliders: ColliderOverlay | null = null;
   #debugOverlayShown = false;
+  #audioStatus?: AudioStatus;
   #syncedLifecycle: GameLifecycleState | null = null;
   readonly #sparks = new HitSparks();
   readonly #impact: ImpactFeedback;
@@ -95,6 +98,7 @@ export class StageScene extends Scene {
       capacities: data.viewPoolCapacities,
     });
     this.#sparkViews = new HitSparkViews(this, HIT_SPARK_BUDGET.maxActive);
+    this.#effects = new EffectViews(this, data);
     this.#pulse = this.add.image(0, 0, "__DEFAULT").setDepth(1.4).setVisible(false);
     this.#colliders = new ColliderOverlay(this, this.#options.collisionRadii);
     this.#warming = true;
@@ -124,12 +128,20 @@ export class StageScene extends Scene {
       return;
     }
     if (step.stageChanged) {
+      this.#options.audio.stop();
       this.#impact.clear();
       this.#sparks.clear();
+      this.#effects?.clear();
       this.#attraction.clear();
     }
-    // 撃破された敵の位置は、同期で view を片付ける前に直前の描画から引く。
-    this.#sparks.update(step.lifecycle.state === "paused" ? 0 : delta, step.events, (id) => views.positionOf(id));
+    const { audio } = this.#options;
+    audio.paused = step.lifecycle.state === "paused" || document.hidden;
+    audio.observe(step.events);
+    const audioChanged = this.#audioStatus !== audio.status;
+    this.#audioStatus = audio.status;
+    const effectDelta = step.lifecycle.state === "paused" ? 0 : delta;
+    const sparks = this.#effects?.render(effectDelta, step.frame, step.events) ?? step.events;
+    this.#sparks.update(effectDelta, sparks, (id) => views.positionOf(id));
     this.#sparkViews?.render(this.#sparks.active);
     this.#impact.observe(step.lifecycle.state, step.events, step.frame?.state.entities.find((entity) => entity.kind === "player")?.position);
     this.#renderImpact();
@@ -163,7 +175,7 @@ export class StageScene extends Scene {
         return;
       }
     }
-    if (stateChanged || lifecycleChanged || debugOverlayChanged) {
+    if (stateChanged || lifecycleChanged || debugOverlayChanged || (step.debugOverlay && audioChanged)) {
       this.#options.hud.render(buildHudView(this.#options.gameTitle, step.lifecycle.state, step.frame, step.replay));
       this.#options.hud.setDebugLines(step.debugOverlay ? this.#debugLines(step) : []);
     }
@@ -174,7 +186,7 @@ export class StageScene extends Scene {
     this.cameras.main.centerOn(PLAYFIELD_WIDTH / 2 + x, PLAYFIELD_HEIGHT / 2 + y);
     const pulse = this.#impact.pulse;
     const texture = pulse && this.#textures.get(pulse.id);
-    if (!pulse || !texture) {
+    if (!pulse || !texture || this.#effects?.usesSheet(pulse.id)) {
       this.#pulse?.setVisible(false);
       return;
     }
@@ -188,7 +200,7 @@ export class StageScene extends Scene {
     return buildDebugHudLines({
       versionLabel: this.#options.versionLabel(),
       lifecycle: step.lifecycle.state,
-      audioStatus: this.#options.audioStatus,
+      audioStatus: this.#options.audio.status,
       seed: step.seed,
       difficulty: step.difficulty,
       frame: step.frame,
@@ -254,11 +266,13 @@ export class StageScene extends Scene {
   /** Core の error や runtime の fatal で scene を止め、HUD に出す。Phase 2A は dev と本番のどちらも止める。 */
   #halt(title: string, lines: readonly string[]): void {
     this.#halted = true;
+    this.#options.audio.stop();
     this.#options.hud.showError(title, lines);
   }
 
   #listenToBrowser(): void {
-    const { shell } = this.#options;
+    const { shell, audio } = this.#options;
+    const unlock = () => audio.unlock();
     const onKey = (event: KeyboardEvent): void => {
       // Preview の panel の入力欄へ打つ key は game の入力にしない。keyup は押したままの key が残らないよう受け、Meta 付きの keydown も
       // 受ける（macOS は Meta を押している間の keyup を送らないので、入力 adapter が keyup まで key を無視する）。入力欄の既定動作
@@ -267,11 +281,16 @@ export class StageScene extends Scene {
       if (event.type === "keydown" && !event.metaKey && formField) {
         return;
       }
+      if (event.type === "keydown" && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        audio.unlock();
+        if (event.code === "KeyM") audio.toggleMute();
+      }
       if (shell.handleKeyEvent(event) && !formField) {
         event.preventDefault();
       }
     };
     const onBlur = (): void => {
+      audio.paused = true;
       shell.loseFocus();
     };
     const onFocus = (): void => {
@@ -279,17 +298,20 @@ export class StageScene extends Scene {
     };
     const onVisibilityChange = (): void => {
       if (document.visibilityState === "hidden") {
-        shell.loseFocus();
+        onBlur();
       } else if (document.hasFocus()) {
         shell.regainFocus();
       }
     };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", unlock);
     window.addEventListener("keyup", onKey);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibilityChange);
     const removeListeners = (): void => {
+      audio.stop();
+      window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", onBlur);

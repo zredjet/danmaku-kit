@@ -9,7 +9,8 @@ import {
 import type { GameDefinition } from "@danmaku-kit/core";
 import type { Plugin, ViteDevServer } from "vite";
 
-import type { AssetManifest as RuntimeAssetManifest } from "../src/runtime/assets/asset-manifest.ts";
+import type { AssetManifest as RuntimeAssetManifest, EffectSheet } from "../src/runtime/assets/asset-manifest.ts";
+import { matchesSheetSize } from "../src/runtime/assets/effect-sheet.ts";
 import { CONTENT_UPDATE_EVENT, type ContentUpdate } from "../src/runtime/content/content-update.ts";
 
 /** browser source が検証済み `GameDefinition` を default import し、asset manifest を `assetManifest` として import する virtual module の ID。 */
@@ -39,14 +40,16 @@ export type ValidatedContent =
  */
 export function sampleTitleContentPlugin(paths: ValidateContentSourcePaths): Plugin {
   let isBuild = false;
-  let embedFrom: string | undefined;
+  let publicDir = "";
+  let embed = false;
   // page が最後に読み込んだ module が content を渡せたか。渡せていなければ、変更の event を受ける app が動いていない。
   let moduleLoaded = false;
   return {
     name: "sample-title-content",
     configResolved(config) {
       isBuild = config.command === "build";
-      embedFrom = isBuild && config.mode === "production" ? config.publicDir : undefined;
+      publicDir = config.publicDir;
+      embed = isBuild && config.mode === "production";
     },
     resolveId(id) {
       return id === GAME_DEFINITION_MODULE_ID ? RESOLVED_GAME_DEFINITION_MODULE_ID : null;
@@ -69,8 +72,8 @@ export function sampleTitleContentPlugin(paths: ValidateContentSourcePaths): Plu
       if (content.warning !== null) {
         this.warn(content.warning);
       }
-      const assets = embedFrom
-        ? await readEmbeddedAssets(content.assetManifest, embedFrom, (file) => this.addWatchFile(file))
+      const assets = isBuild
+        ? await readBuildAssets(content.assetManifest, publicDir, embed, (file) => this.addWatchFile(file), (message) => this.warn(message))
         : undefined;
       return gameDefinitionModuleCode(content, assets);
     },
@@ -116,26 +119,42 @@ export async function createGameDefinitionModule(paths: ValidateContentSourcePat
   return Object.freeze({ ok: true, code: gameDefinitionModuleCode(loaded), warning: loaded.warning });
 }
 
-/** file: の XHR / fetch 制限に備え、検証済みの sprite、PNG エフェクトと WAV を埋め込む。 */
-async function readEmbeddedAssets(
+/** build では連番 PNG の寸法を検査し、production では file: 起動用の画像と WAV も埋め込む。 */
+async function readBuildAssets(
   manifest: RuntimeAssetManifest,
   publicDir: string,
+  embed: boolean,
   watch: (file: string) => void,
+  warn: (message: string) => void,
 ): Promise<Map<string, string>> {
   const assets = new Map<string, string>();
-  for (const entry of Object.values(manifest.assets)) {
+  for (const [key, entry] of Object.entries(manifest.assets)) {
     const extension = path.extname(entry.path).slice(1).toLowerCase();
     const supported = entry.type === "sprite" || (entry.type === "effect" && extension === "png")
       || (entry.type === "audio" && extension === "wav");
-    if (!supported || assets.has(entry.path)) {
+    const needsEmbedding = embed && supported && !assets.has(entry.path);
+    // 同一 PNG を複数キーが参照する場合も、切り出し方はキーごとに照合する。
+    if (!needsEmbedding && !entry.sheet) {
       continue;
     }
     const file = path.join(publicDir, entry.path);
     watch(file);
     try {
-      const subtype = extension === "svg" ? "svg+xml" : extension === "jpg" ? "jpeg" : extension;
-      const mime = entry.type === "audio" ? "audio/wav" : `image/${subtype}`;
-      assets.set(entry.path, `data:${mime};base64,${await readFile(file, "base64")}`);
+      const bytes = await readFile(file);
+      if (entry.sheet) {
+        const problem = checkSheetPng(bytes, entry.sheet);
+        if (problem) {
+          const message = `assetManifest.assets[${JSON.stringify(key)}].sheet (${entry.path}): ${problem}`;
+          if (entry.required) throw new Error(message);
+          // 任意素材は runtime でも decode 後の寸法を検査し、代替または省略を決める。
+          warn(message);
+        }
+      }
+      if (needsEmbedding) {
+        const subtype = extension === "svg" ? "svg+xml" : extension === "jpg" ? "jpeg" : extension;
+        const mime = entry.type === "audio" ? "audio/wav" : `image/${subtype}`;
+        assets.set(entry.path, `data:${mime};base64,${bytes.toString("base64")}`);
+      }
     } catch (error) {
       // 存在しない素材は通常の読み込み失敗と同じく、runtime で required / fallback を判定する。
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -144,6 +163,18 @@ async function readEmbeddedAssets(
     }
   }
   return assets;
+}
+
+/** 先頭の PNG 署名と IHDR（長さ・名前・13 bytes のデータ・CRC）が揃っていれば寸法が読める。復号はブラウザが担う。 */
+function checkSheetPng(bytes: Buffer, sheet: EffectSheet): string | undefined {
+  if (bytes.length < 33 || bytes.toString("hex", 0, 16) !== "89504e470d0a1a0a0000000d49484452") {
+    return "invalid PNG header";
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (matchesSheetSize(sheet, width, height)) return undefined;
+  const rows = Math.ceil(sheet.frames / sheet.columns);
+  return `expected ${sheet.width * sheet.columns}x${sheet.height * rows} PNG, found ${width}x${height}`;
 }
 
 function gameDefinitionModuleCode(content: Extract<ValidatedContent, { ok: true }>, assets = new Map<string, string>()): string {

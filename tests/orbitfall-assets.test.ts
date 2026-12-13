@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { formatValidateContentHuman, loadValidatedGameDefinition } from "@danmaku-kit/validate-content";
-import { sheets } from "../apps/orbitfall/src/runtime/sheets.ts";
+import { matchesSheetSize } from "../apps/sample-title/src/runtime/assets/effect-sheet.ts";
 
 const root = fileURLToPath(new URL("../apps/orbitfall/", import.meta.url));
 
@@ -51,21 +51,23 @@ test("ORBITFALL WAV cues match the sample rate, channel count and duration of th
 
 test("ORBITFALL effect sheets match their PNG dimensions and fxgraph timing", async () => {
   const assets = await loadAssets();
-  for (const [name, { width, height, columns, frames, step }] of Object.entries(sheets)) {
+  for (const name of ["hit", "burst", "boss", "bomb", "jet"]) {
     const asset = assets[`fx.${name}`];
-    assert.ok(asset?.type === "effect", name);
+    assert.ok(asset?.type === "effect" && asset.sheet, name);
+    const { width, height, columns, frames, fps, loop, anchor } = asset.sheet;
     const png = await readFile(path.join(root, "public", asset.path));
     // PNG 署名、IHDR の長さ（13 bytes）とチャンク名。直後に幅、高さが続く。
     assert.equal(png.toString("hex", 0, 16), "89504e470d0a1a0a0000000d49484452", name);
-    assert.equal(png.readUInt32BE(16), width * columns, name);
-    assert.equal(png.readUInt32BE(20), height * (frames / columns), name);
+    assert.ok(matchesSheetSize(asset.sheet, png.readUInt32BE(16), png.readUInt32BE(20)), name);
     assert.equal(png[25], 6, `${name} must be RGBA`);
 
     const graph = JSON.parse(await readFile(path.join(root, "graphs/effects", `${name}.fx.json`), "utf8"));
     assert.deepEqual(graph.canvas.size, [width, height], name);
     assert.equal(graph.canvas.frames, frames, name);
     assert.equal(graph.nodes.out.columns, columns, name);
-    assert.equal(graph.canvas.fps, 60 / step, name);
-    assert.equal(graph.canvas.loop, name === "jet", name);
+    assert.equal(graph.canvas.fps, fps, name);
+    assert.equal(graph.canvas.loop, loop, name);
+    assert.equal(loop, name === "jet", name);
+    assert.deepEqual([anchor.x, anchor.y], [graph.canvas.anchor[0] * width, graph.canvas.anchor[1] * height], name);
   }
 });

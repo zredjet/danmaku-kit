@@ -2,7 +2,9 @@ import { Loader, Scene } from "phaser";
 
 import { planAssetLoads, resolveAssetLoadResults } from "../assets/asset-loading.ts";
 import type { AssetLoadRequest, AssetStatus } from "../assets/asset-loading.ts";
-import type { AssetManifest } from "../assets/asset-manifest.ts";
+import type { AssetManifest, EffectSheet } from "../assets/asset-manifest.ts";
+import { matchesSheetSize, resolveEffectSheets } from "../assets/effect-sheet.ts";
+import type { AudioPort } from "../audio/audio-status.ts";
 import { buildLoadingHudView, type HudPort } from "../hud/hud-view.ts";
 import type { GameShell } from "../lifecycle/game-shell.ts";
 import { describeRuntimeEvent } from "../runtime-event.ts";
@@ -15,7 +17,8 @@ export type BootSceneOptions = Readonly<{
   assetManifest: AssetManifest;
   /** manifest の相対 path と合成する base URL（Vite の `import.meta.env.BASE_URL`）。 */
   baseUrl: string;
-  embeddedSprites?: ReadonlyMap<string, string>;
+  embeddedAssets?: ReadonlyMap<string, string>;
+  audio: AudioPort;
   /** definition id から content の asset key を引く表。 */
   definitionAssets: ReadonlyMap<string, string>;
   viewPoolPlan: ViewPoolPlan;
@@ -29,6 +32,8 @@ export type BootSceneOptions = Readonly<{
 
 /** loading が済んだ stage scene へ渡す、texture と view pool の見積もり。 */
 export type StageSceneData = Readonly<{
+  loadedKeys: ReadonlyMap<string, string>;
+  sheets: ReadonlyMap<string, EffectSheet>;
   /** definition id から、読み込み済みの texture の key を引く表。fallback を使った asset は fallback の key になる。 */
   textures: ReadonlyMap<string, string>;
   /** definition id から、その definition が使う asset の key を引く表（hot reload で読み直した asset の texture に向け直すため）。 */
@@ -52,6 +57,7 @@ export class BootScene extends Scene {
   readonly #options: BootSceneOptions;
   readonly #failures = new Map<string, string>();
   #requests: readonly AssetLoadRequest[] = [];
+  #audioFailures?: Promise<ReadonlyMap<string, string>>;
 
   constructor(options: BootSceneOptions) {
     super("boot");
@@ -59,14 +65,15 @@ export class BootScene extends Scene {
   }
 
   preload(): void {
-    const { assetManifest, baseUrl, svgRasterScale, embeddedSprites } = this.#options;
-    const plan = planAssetLoads(assetManifest, baseUrl, svgRasterScale, embeddedSprites);
+    const { assetManifest, baseUrl, svgRasterScale, embeddedAssets, audio } = this.#options;
+    const plan = planAssetLoads(assetManifest, baseUrl, svgRasterScale, embeddedAssets);
+    if (plan.audioRequests.length) this.#audioFailures = audio.preload(plan.audioRequests);
     this.#requests = plan.requests;
     for (const [key, reason] of plan.notLoaded) {
       this.#failures.set(key, reason);
     }
     this.load.on(Loader.Events.FILE_LOAD_ERROR, (file: Loader.File) => {
-      this.#failures.set(file.key, `could not load ${String(file.url)}`);
+      this.#failures.set(file.key, `could not load ${assetManifest.assets[file.key]?.path ?? file.key}`);
     });
     this.#options.shell.beginLoading();
     const { hud } = this.#options;
@@ -88,10 +95,26 @@ export class BootScene extends Scene {
     // （dev server が存在しない path に index.html を返す場合もこちらになる。SVG は `addScaledSvgFile()` が解析の例外を処理の失敗に
     // 変える）。texture ができなかった asset も失敗として数える。
     for (const request of this.#requests) {
-      if (!this.#failures.has(request.key) && !this.textures.exists(request.key)) {
-        this.#failures.set(request.key, `could not decode ${request.url}`);
+      if (this.#failures.has(request.key)) continue;
+      const { path, sheet } = this.#options.assetManifest.assets[request.key]!;
+      if (!this.textures.exists(request.key)) {
+        this.#failures.set(request.key, `could not decode ${path}`);
+      } else if (sheet) {
+        const { width, height } = this.textures.get(request.key).getSourceImage();
+        if (!matchesSheetSize(sheet, width, height)) {
+          this.#failures.set(request.key, `sheet size mismatch for ${path} (${width}x${height})`);
+        }
       }
     }
+    if (!this.#audioFailures) return this.#finish();
+    void this.#audioFailures.then((failures) => {
+      if (!this.sys.isActive()) return;
+      for (const [key, reason] of failures) this.#failures.set(key, reason);
+      this.#finish();
+    });
+  }
+
+  #finish(): void {
     const outcome = resolveAssetLoadResults(this.#options.assetManifest, this.#failures);
     for (const event of outcome.events) {
       console.warn(`[sample-title] ${describeRuntimeEvent(event)}`);
@@ -110,8 +133,11 @@ export class BootScene extends Scene {
       this.#fail("View pool budget exceeded", [plan.error]);
       return;
     }
+    this.#options.audio.ready(outcome.loadedKeys);
     this.#options.reportAssetStatus("ready");
     const data: StageSceneData = {
+      loadedKeys: outcome.loadedKeys,
+      sheets: resolveEffectSheets(this.#options.assetManifest, outcome.loadedKeys),
       textures: textures.textures,
       definitionAssets: this.#options.definitionAssets,
       textureScales: new Map(this.#requests.map((request) => [request.key, request.rasterScale])),
