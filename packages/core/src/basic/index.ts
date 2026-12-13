@@ -22,6 +22,7 @@ export type {
 export type { DanmakuCoreFeature } from "./extension/feature-module.ts";
 export type { ReadonlyFeatureFrameState, ReadonlyPickupState } from "./extension/feature-frame.ts";
 export type { ReadonlyEntityState } from "./entities/runtime-entity.ts";
+export type { StageStatus } from "./simulation/stage-status.ts";
 export type { ReplayMetadata } from "./replay/metadata.ts";
 export type {
   AffinityRules,

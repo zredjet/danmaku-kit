@@ -1,6 +1,6 @@
 import type { RankRule } from "../../basic/content/types.ts";
 import { defineFeature } from "../../basic/extension/feature-module.ts";
-import type { FeatureAllocationContext, FeatureStageBase } from "../../basic/extension/feature-module.ts";
+import type { DanmakuCoreFeature, FeatureAllocationContext, FeatureStageBase } from "../../basic/extension/feature-module.ts";
 import { coreError, okResult } from "../../basic/result.ts";
 import type { CoreResult } from "../../basic/result.ts";
 import type { SerializedJsonValue } from "../../basic/serialization/types.ts";
@@ -60,7 +60,7 @@ function parseRank(payload: SerializedJsonValue, context: FeatureAllocationConte
   return okResult({ value, enemyIds, spawnRanks });
 }
 
-export const rankFeature = defineFeature<RankState, null>({
+export const rankFeature: DanmakuCoreFeature = defineFeature<RankState, null>({
   feature: "rank",
   stateVersion: 1,
   loadContent: loadRankContent,

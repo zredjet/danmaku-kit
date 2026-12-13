@@ -78,6 +78,12 @@ export type DanmakuCoreOptions = Readonly<{
  */
 export type DanmakuCore = {
   coreVersion: string;
+  /** タイトルの時計と描画座標を合わせるための固定値。表示倍率や実時間の管理はホストが行う。 */
+  readonly simulation: Readonly<{
+    ticksPerSecond: number;
+    playfield: Readonly<{ width: number; height: number }>;
+    playerStartPosition: Readonly<{ x: number; y: number }>;
+  }>;
   load(definition: GameDefinition): CoreResult<LoadedGame>;
 };
 

@@ -17,6 +17,7 @@ import type {
   SerializedGameState,
   SerializedReplayPlaybackState,
   StageSession,
+  StageStatus,
   StartStageOptions,
 } from "@danmaku-kit/core";
 import { definition } from "./content-definitions.ts";
@@ -28,6 +29,17 @@ const noFeatures: readonly DanmakuCoreFeature[] = [];
 const coreOptions: DanmakuCoreOptions = { coreVersion: "type-contract", features: noFeatures };
 const coreWithOptions: DanmakuCore = createDanmakuCore(coreOptions);
 const coreWithDefaults: DanmakuCore = createDanmakuCore();
+const { ticksPerSecond, playfield, playerStartPosition } = core.simulation;
+const dimensions: readonly number[] = [ticksPerSecond, playfield.width, playfield.height, playerStartPosition.x, playerStartPosition.y];
+const stageLabels: Record<StageStatus, string> = { playing: "Play", stageCleared: "Clear", gameOver: "Game over" };
+// @ts-expect-error the host cannot replace the simulation contract.
+core.simulation = coreWithDefaults.simulation;
+// @ts-expect-error fixed tick rate is a read-only host hint.
+core.simulation.ticksPerSecond = 30;
+// @ts-expect-error resizing the host does not change the simulation field.
+playfield.width = 1024;
+// @ts-expect-error starting position belongs to Core.
+playerStartPosition.y = 0;
 // @ts-expect-error a feature is made by the feature package entry, not by a plain object with the feature name.
 const forgedFeature: DanmakuCoreFeature = { feature: "pickup" };
 // @ts-expect-error features take the feature package entries, not feature names.
@@ -161,6 +173,8 @@ if (loaded.ok) {
 
 void coreWithOptions;
 void coreWithDefaults;
+void dimensions;
+void stageLabels;
 void forgedFeature;
 void input;
 void loaded;

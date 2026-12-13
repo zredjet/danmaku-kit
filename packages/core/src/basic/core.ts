@@ -1,7 +1,9 @@
 import type { DanmakuCore, DanmakuCoreOptions } from "./api-types.ts";
 import { createLoadedContentIndex } from "./content/content-index.ts";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "./content/runtime-budgets.ts";
 import type { GameDefinition } from "./content/types.ts";
 import { validateGameDefinitionWithWarnings } from "./content/validation.ts";
+import { DEFAULT_PLAYER_START_POSITION } from "./entities/player/model.ts";
 import { resolveFeatureModules, selectEnabledFeatureModules } from "./extension/feature-module.ts";
 import type { AnyFeatureModule, DanmakuCoreFeature, LoadedFeature } from "./extension/feature-module.ts";
 import type { StageSessionTestingHookOptions } from "./instrumentation/stage-session-testing-hooks.ts";
@@ -10,6 +12,13 @@ import { coreError, errorResult, okResult } from "./result.ts";
 import type { CoreError } from "./result.ts";
 import { createLoadedGame } from "./session/loaded-game.ts";
 import { deepFreezePlainData } from "./shared/immutable.ts";
+
+/** ホストが起動前に読める固定 tick と座標系。座標は移動制限・ステージ初期化と同じ値を使う。 */
+const SIMULATION: DanmakuCore["simulation"] = Object.freeze({
+  ticksPerSecond: 60,
+  playfield: Object.freeze({ width: PLAYFIELD_WIDTH, height: PLAYFIELD_HEIGHT }),
+  playerStartPosition: DEFAULT_PLAYER_START_POSITION,
+});
 
 /**
  * Core を生成する。
@@ -45,6 +54,7 @@ function createDanmakuCoreInternal(
   const registeredFeatureNames = registeredFeatures.map((module) => module.feature);
   return Object.freeze({
     coreVersion,
+    simulation: SIMULATION,
     load(definition) {
       const plainDefinition = deepFreezePlainData(definition);
       if (!plainDefinition) {

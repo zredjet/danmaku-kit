@@ -1,6 +1,6 @@
 import type { BombDefinition } from "../../basic/content/types.ts";
 import { defineFeature } from "../../basic/extension/feature-module.ts";
-import type { FeatureStageBase } from "../../basic/extension/feature-module.ts";
+import type { DanmakuCoreFeature, FeatureStageBase } from "../../basic/extension/feature-module.ts";
 import { coreError, okResult } from "../../basic/result.ts";
 import { asRecord, hasOnlyKeys, isNonNegativeSafeInteger } from "../../basic/shared/guards.ts";
 import { loadBombContent } from "./content.ts";
@@ -16,7 +16,7 @@ function remaining(state: BombState, bomb: BombDefinition | undefined, tick: num
   return bomb && state.lastUseTick !== null ? Math.max(0, bomb.invincibleTicks - (tick - state.lastUseTick)) : 0;
 }
 
-export const bombFeature = defineFeature<BombState, null>({
+export const bombFeature: DanmakuCoreFeature = defineFeature<BombState, null>({
   feature: "bomb",
   stateVersion: 1,
   loadContent: loadBombContent,

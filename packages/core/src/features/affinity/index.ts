@@ -1,5 +1,5 @@
 import { defineFeature } from "../../basic/extension/feature-module.ts";
-import type { FeatureStageBase } from "../../basic/extension/feature-module.ts";
+import type { DanmakuCoreFeature, FeatureStageBase } from "../../basic/extension/feature-module.ts";
 import { coreError, okResult } from "../../basic/result.ts";
 import { asRecord, hasOnlyKeys, isNonNegativeSafeInteger } from "../../basic/shared/guards.ts";
 import { loadAffinityContent } from "./content.ts";
@@ -15,7 +15,7 @@ function remaining(state: AffinityState, context: FeatureStageBase, tick: number
   return state.lastSwitchTick === null ? 0 : Math.max(0, cooldown(context) - (tick - state.lastSwitchTick));
 }
 
-export const affinityFeature = defineFeature<AffinityState, null>({
+export const affinityFeature: DanmakuCoreFeature = defineFeature<AffinityState, null>({
   feature: "affinity",
   stateVersion: 1,
   loadContent: loadAffinityContent,
